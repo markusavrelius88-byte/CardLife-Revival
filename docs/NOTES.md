@@ -61,8 +61,8 @@
   Failed: Invalid player id …». Процесс завершился сам в течение 45 с (фатальная ошибка →
   `QuitApplicationCommand`, ❓ не проверено, было ли закрыто окно ошибки).
   Сервер не запускался.
-- Побочный эффект запуска: ❓ появилась ли папка `%LocalLow%\CardLife\CardLife` — на момент
-  проверки (45 с) её не было.
+- Побочный эффект запуска: Unity создала пустую папку `%LocalLow%\CardLife\CardLife`
+  (persistentDataPath подтверждён). Файлов в ней нет.
 - **Баг:** ~690 ошибок «Cannot parse Age 1.0 in a numeric value for recipe …» — `RecipeData`
   использует `float.TryParse` с текущей культурой, а система в ru-RU. Решение — инвариантная
   культура из плагина (этап 2/3).
