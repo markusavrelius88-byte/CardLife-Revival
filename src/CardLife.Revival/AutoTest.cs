@@ -10,14 +10,6 @@ using UnityEngine.UI;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Сценарий автопроверки: -revival-autotest &lt;файл&gt;. Кнопки меню нажимаются через Button.onClick (без мыши
-    /// и фокуса окна), функции плагина вызываются напрямую. Запускать вместе с -revival-datadir &lt;папка&gt;, чтобы
-    /// новый мир создавался в отдельной папке данных, а не рядом с миром игрока.
-    /// Команды (по одной в строке, # — комментарий):
-    ///   wait N · waitfor ТЕКСТ · waitworld · click ТЕКСТ · dump · shot ИМЯ · set Раздел.Ключ значение ·
-    ///   hud · zoom 0..1 · hidehud · settings ВКЛАДКА|close · log ТЕКСТ · quit
-    /// </summary>
     internal static class AutoTest
     {
         private static string _file;
@@ -124,8 +116,6 @@ namespace CardLife.Revival
             Log($"world ready in {Time.realtimeSinceStartup - start:0} s");
         }
 
-        // ---------------- интерфейс ----------------
-
         private static string TextOf(Component root)
         {
             try { return TextOfUnsafe(root); } catch { return ""; }
@@ -155,7 +145,6 @@ namespace CardLife.Revival
                     ?? all.FirstOrDefault(x => x.t.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0))?.s;
         }
 
-        /// <summary>Экран мог ещё не дозагрузиться (обработчик кнопки падает) — до 5 попыток через 2 с.</summary>
         private static IEnumerator ClickRetry(string text)
         {
             for (int attempt = 1; attempt <= 5; attempt++)

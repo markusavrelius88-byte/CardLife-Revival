@@ -12,15 +12,6 @@ using User.Server;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Клиентская часть LAN и общий патч RemoteCharacterInstantiationUNet.
-    ///  - ClientConnectionUNet.Connect: адрес хоста вместо зашитого "localhost:5055";
-    ///  - режим присоединения: не запускать свой CardlifeGameServer.exe;
-    ///  - SerializedUserInfo.securityToken: имя игрока (офлайн-токен игрой не используется);
-    ///  - персонажи: владелец и "свой/чужой" по сообщению сервера OwnerMap, а не по photonViewId = 1;
-    ///  - профиль (-revival-profile): своя личность в памяти, файл data не трогаем, мир читаем из
-    ///    OffLineDB хоста (на той же машине).
-    /// </summary>
     internal static class LanClient
     {
         private static NetworkClient _client;
@@ -36,7 +27,6 @@ namespace CardLife.Revival
         private static readonly AccessTools.FieldRef<ClientConnectionUNet, NetworkClient> ConnectionClient =
             AccessTools.FieldRefAccess<ClientConnectionUNet, NetworkClient>("_client");
 
-        /// <summary>Общий для клиента и сервера патч появления персонажа.</summary>
         public static void ApplyShared(Harmony h)
         {
             Patches.Prefix(h, "Game.EngineUtilities.RemoteCharacterInstantiationUNet", "Awake", typeof(LanClient), nameof(CharacterAwakePrefix));
@@ -70,8 +60,6 @@ namespace CardLife.Revival
                 Patches.Prefix(h, "SQL.SQLite.SQLiteUtility", "GetOfflineDataDbPath", typeof(LanClient), nameof(OfflineDbPathPrefix));
         }
 
-        // --- соединение ---
-
         private static void ConnectionCtorPostfix(NetworkClient client)
         {
             _client = client;
@@ -98,15 +86,11 @@ namespace CardLife.Revival
 
         private static void UserInfoPrefix(ref string securityToken)
         {
-            // В офлайне токен — заглушка "0" (сервер его не проверяет). Настоящий онлайн-токен
-            // длинный: его не трогаем.
             if (!string.IsNullOrEmpty(securityToken) && securityToken != "0") return;
             var store = new OfflineDataStore();
             store.Load();
             securityToken = Lan.NameTokenPrefix + store.GetLastLoggedDisplayName();
         }
-
-        // --- персонажи ---
 
         private static bool CharacterAwakePrefix(MonoBehaviour __instance)
         {
@@ -136,12 +120,10 @@ namespace CardLife.Revival
             Tick();
         }
 
-        /// <summary>Вызывается из Plugin.Update.</summary>
         public static void Tick()
         {
             if (Pending.Count == 0) { _pendingSince = -1f; return; }
 
-            // Сервер без нашего плагина не пришлёт OwnerMap: через 5 с ведём себя как оригинал.
             bool legacy = _myConnId < 0 && _pendingSince >= 0 && Time.realtimeSinceStartup - _pendingSince > 5f;
 
             for (int i = Pending.Count - 1; i >= 0; i--)
@@ -160,8 +142,6 @@ namespace CardLife.Revival
                 uint netId = identity != null ? identity.netId.Value : 0;
                 if (netId == 0 || !Owners.TryGetValue(netId, out int owner)) continue;
                 bool isLocal = owner == _myConnId;
-                // Чужой персонаж до готовности ландшафта роняет voxelfarm.dll
-                // (DontFallThroughWorldEngine → does_player_intersect_terrain): ждём.
                 if (!isLocal && !TerrainGuard.Ready) continue;
                 Register(go, isLocal, owner);
                 Pending.RemoveAt(i);
@@ -173,21 +153,15 @@ namespace CardLife.Revival
             Plugin.Log.LogInfo($"LAN: character object {go.name} owner={ownerConnId} local={isLocal}");
             if (NetworkServer.active)
             {
-                // Сервер: в оригинале isLocalPlayer всегда true, оставляем как было; меняем только
-                // photonId, чтобы объект достался своему игроку.
                 CharacterOwnership.Set(go, true, ownerConnId);
             }
             else
             {
                 CharacterOwnership.Set(go, isLocal, ownerConnId);
-                // Тег LocalPlayer задан в префабе; по нему срабатывают подбор предметов, точки
-                // интереса, барьеры. У чужого персонажа его быть не должно.
                 if (!isLocal) go.tag = "Untagged";
             }
             RegisterRemoteObject.Invoke(null, new object[] { go, isLocal, ownerConnId });
         }
-
-        // --- профиль второго клиента на той же машине ---
 
         private static void ProfileLoadPostfix(OfflineDataStore __instance)
         {
@@ -205,12 +179,6 @@ namespace CardLife.Revival
             return false;
         }
 
-        /// <summary>
-        /// Клиент читает ландшафт, постройки и туман войны прямо из OffLineDB (без сервера).
-        /// Профиль на той же машине: берём базу хоста. Присоединение с другой машины: отдельная
-        /// пустая база, чтобы не смешивать с собственным одиночным миром (мир хоста клиенту
-        /// пока не виден до правок рядом — ограничение, см. docs/NOTES.md).
-        /// </summary>
         private static void OfflineDbPathPrefix(ref string publicId)
         {
             if (Lan.HasProfile)
@@ -218,7 +186,7 @@ namespace CardLife.Revival
                 if (_hostDataId == null)
                 {
                     var store = new OfflineDataStore();
-                    store.Load(); // постфикс запомнит id из файла
+                    store.Load();
                 }
                 if (_hostDataId != null) publicId = _hostDataId;
             }

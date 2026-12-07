@@ -1,17 +1,9 @@
-using System;
+﻿using System;
 using System.IO;
 using UnityEngine;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Изменения cardlife.revival.cfg применяются без перезапуска: FileSystemWatcher ставит флаг (его событие
-    /// приходит из потока пула), ConfigFile.Reload выполняется в Update основного потока с задержкой 0,5 с
-    /// (редакторы пишут файл в несколько приёмов). Запись самого плагина (кнопка «Сохранить» в окне) не
-    /// перечитывается: иначе несохранённые ползунки сбрасывались бы.
-    /// Что подхватывается сразу: графика, QoL, клавиши, бэкапы. Патчи Harmony ([Fixes], [Privacy], [LAN]) ставятся
-    /// при запуске — для них по-прежнему нужен перезапуск; [World] — при следующем создании мода (кнопка в окне).
-    /// </summary>
     internal static class ConfigWatcher
     {
         private static FileSystemWatcher _watcher;
@@ -35,7 +27,6 @@ namespace CardLife.Revival
             catch (Exception e) { Plugin.Log.LogWarning("Config watcher not started: " + e.Message); }
         }
 
-        /// <summary>Перед собственной записью файла.</summary>
         public static void SaveOwn()
         {
             _ignoreUntil = Time.realtimeSinceStartup + 1.5f;

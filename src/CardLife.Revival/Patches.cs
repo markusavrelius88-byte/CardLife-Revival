@@ -6,10 +6,6 @@ using HarmonyLib;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Harmony-патчи. Цели находятся по имени: многие классы игры internal.
-    /// Если цель не найдена (другая версия игры), патч пропускается с ошибкой в логе.
-    /// </summary>
     internal static class Patches
     {
         public static void ApplyAll(Harmony h)
@@ -114,12 +110,8 @@ namespace CardLife.Revival
             }
         }
 
-        // --- тела патчей ---
-
-        /// <summary>Пропустить оригинальный метод (void).</summary>
         private static bool Skip() => false;
 
-        /// <summary>Подменить результат bool-метода на true.</summary>
         private static bool ReturnTrue(ref bool __result)
         {
             __result = true;

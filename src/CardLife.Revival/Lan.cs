@@ -1,22 +1,13 @@
-using System;
+﻿using System;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Настройки LAN-кооператива. Источники: конфиг [LAN] и аргументы командной строки
-    /// (аргументы важнее: два клиента на одной машине читают один и тот же конфиг).
-    ///   -revival-join &lt;host[:port]&gt;  подключиться к хосту вместо запуска своего сервера
-    ///   -revival-profile &lt;имя&gt;       отдельная личность (для второго клиента на той же машине)
-    /// </summary>
     internal static class Lan
     {
-        /// <summary>Наш UNet-тип сообщения сервер → клиент: владельцы объектов персонажей.</summary>
         public const short OwnerMapMsgType = 1100;
 
-        /// <summary>Префикс в SerializedUserInfo.securityToken: офлайн-токен игрой не используется,
-        /// передаём в нём имя игрока для сервера.</summary>
         public const string NameTokenPrefix = "revival-name:";
 
         public static bool Enabled;
@@ -64,13 +55,12 @@ namespace CardLife.Revival
                 : $"LAN: host mode, port {Port}, max players {MaxPlayers}");
         }
 
-        /// <summary>Стабильный GUID из имени профиля (одно имя — одна личность и одни сохранения).</summary>
         private static Guid GuidFromName(string name)
         {
             using (var md5 = MD5.Create())
             {
                 var hash = md5.ComputeHash(Encoding.UTF8.GetBytes("cardlife-revival-profile:" + name.ToLowerInvariant()));
-                hash[6] = (byte)((hash[6] & 0x0F) | 0x30); // версия 3 (name-based, MD5)
+                hash[6] = (byte)((hash[6] & 0x0F) | 0x30);
                 hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
                 return new Guid(hash);
             }

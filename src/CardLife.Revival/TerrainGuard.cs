@@ -3,14 +3,6 @@ using HarmonyLib;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Защита от вылета в voxelfarm.dll (cell_ray_test, чтение по нулевому указателю).
-    /// Game.Env.TerrainCollisionChecker пускает 74 луча по ландшафту каждый кадр, как только есть
-    /// камера и узел дня/ночи. Гость, подключившийся к уже работающему серверу, получает
-    /// сообщения о времени суток до инициализации Voxelfarm (TerrainModelClient.Initialise),
-    /// и нативный код падает. В одиночной игре такого окна нет, потому что сервер стартует
-    /// вместе с клиентом. До окончания инициализации ландшафта лучи пропускаем.
-    /// </summary>
     internal static class TerrainGuard
     {
         private static volatile bool _terrainReady;

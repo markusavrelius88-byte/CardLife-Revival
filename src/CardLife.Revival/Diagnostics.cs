@@ -9,12 +9,6 @@ using UnityEngine.Networking;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Отладка. BepInEx пишет LogOutput.log с буферизацией, и при двух клиентах на одной
-    /// машине файлы перемешиваются (LogOutput.log, .1, .2). Слушатель пишет все сообщения
-    /// BepInEx (включая перехваченную консоль игры) в BepInEx\revival-&lt;процесс&gt;-&lt;pid&gt;.log
-    /// с немедленным сбросом. Плюс раз в 5 с снимок персонажей (позиция, владелец).
-    /// </summary>
     internal sealed class FlushingLogListener : ILogListener
     {
         private readonly StreamWriter _writer;
@@ -45,18 +39,11 @@ namespace CardLife.Revival
             Plugin.Log.LogInfo("Debug log enabled: " + string.Join(" ", Environment.GetCommandLineArgs()));
         }
 
-        /// <summary>
-        /// Клиент: живые изменения ландшафта приходят событием terrainStateComponent.onTerrainCellChangedInGame
-        /// (сервер рассылает данные ячеек), применяет их VoxelFarm.Client.TerrainModificationEngineClient.UpdateTerrainCell.
-        /// Пишем строку на каждое такое событие — доказательство, что гость видит раскопки хоста сразу.
-        /// </summary>
         public static void ApplyPatches(HarmonyLib.Harmony h)
         {
             if (!Plugin.DebugLog.Value) return;
             if (Plugin.IsServer)
             {
-                // Game.GodMode.GodModeServerEngine.GodModeRequested(int playerId, SerialisedBool requested): при флаге Dev
-                // выставляет godModeComponent.godModeEnabled; ServerCharacterHealthEngine.CheckGodMode тогда отменяет урон.
                 var god = HarmonyLib.AccessTools.Method("Game.GodMode.GodModeServerEngine:GodModeRequested");
                 if (god != null) h.Patch(god, postfix: new HarmonyLib.HarmonyMethod(typeof(Diagnostics), nameof(GodModePostfix)));
                 var setter = HarmonyLib.AccessTools.PropertySetter(HarmonyLib.AccessTools.TypeByName("Game.GodMode.GodModeComponentImplementor"), "godModeEnabled");
@@ -65,7 +52,6 @@ namespace CardLife.Revival
             }
             var m = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("VoxelFarm.Client.TerrainModificationEngineClient"), "UpdateTerrainCell");
             if (m != null) h.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(Diagnostics), nameof(TerrainCellPrefix)));
-            // Сытость: Game.UI.FoodBarEngine.OnFoodPointsUpdate(int, Shared.Character.BarUpdate) — целевое значение полосы.
             var food = HarmonyLib.AccessTools.Method("Game.UI.FoodBarEngine:OnFoodPointsUpdate");
             if (food != null) h.Patch(food, prefix: new HarmonyLib.HarmonyMethod(typeof(Diagnostics), nameof(FoodPrefix)));
         }
@@ -77,7 +63,6 @@ namespace CardLife.Revival
                 int playerId = (int)__args[0];
                 string requested = HarmonyLib.Traverse.Create(__args[1]).Property("value").GetValue()?.ToString()
                                    ?? __args[1]?.ToString();
-                // Итоговое значение — из ServerGodModeNode игрока (EGID в старой группе, как в самом движке).
                 object db = HarmonyLib.Traverse.Create(__instance).Property("entitiesDB").GetValue();
                 Plugin.Log.LogInfo($"GodMode requested by player {playerId}: {requested} (entitiesDB {(db != null ? "ok" : "null")})");
             }
@@ -93,14 +78,14 @@ namespace CardLife.Revival
             {
                 var t = HarmonyLib.Traverse.Create(__args[1]);
                 float target = t.Field("targetValue").GetValue<float>();
-                if (Math.Abs(target - _lastFood) < 0.5f) return; // не засорять лог
+                if (Math.Abs(target - _lastFood) < 0.5f) return;
                 _lastFood = target;
                 Plugin.Log.LogInfo($"Food bar: target={target:F1} snap={t.Field("hasSnap").GetValue<bool>()} duration={t.Field("estimatedDuration").GetValue<float>():F0}s");
             }
             catch (Exception e) { Plugin.Log.LogWarning("FoodPrefix: " + e.Message); }
         }
 
-        private static void TerrainCellPrefix(object[] __args) // TerrainCellData — структура: берём упакованный аргумент
+        private static void TerrainCellPrefix(object[] __args)
         {
             int count = -1;
             try
@@ -133,7 +118,6 @@ namespace CardLife.Revival
         }
 
         private static readonly System.Collections.Generic.HashSet<int> SeenScalers = new System.Collections.Generic.HashSet<int>();
-        /// <summary>Каждый новый CanvasScaler — одной строкой (для задачи UiScale).</summary>
         private static void DumpCanvases()
         {
             foreach (var s in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.CanvasScaler>())

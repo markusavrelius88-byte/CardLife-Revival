@@ -7,17 +7,6 @@ using UnityEngine.UI;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Этап 3, графика. Каждая функция отключается в [Graphics].
-    ///
-    /// Поле зрения. В оригинале ползунок «Поле зрения» (PlayerPrefs "FOV", по умолчанию 90) только
-    /// сохраняется и показывается (GraphicsValuesLoadSaveEngine, GraphicsMenuDisplayEngine), но к камере
-    /// не применяется: CameraFOVEngine.ChangeFov берёт NormalFOV/AimModeFOV из GameData\CameraStats.json
-    /// (60/50, вертикальные градусы Unity). Значение ползунка считаем горизонтальным углом: 90° по
-    /// горизонтали при 16:9 = 58,7° по вертикали ≈ 60 из JSON, то есть по умолчанию вид почти не
-    /// меняется (гипотеза о замысле разработчиков; проверка — ползунок теперь меняет вид).
-    /// Прицеливание сохраняет пропорцию AimModeFOV / NormalFOV из JSON.
-    /// </summary>
     internal static class GraphicsTweaks
     {
         private static CameraStatsData _stats;
@@ -30,23 +19,18 @@ namespace CardLife.Revival
         private static readonly Dictionary<int, float> UiOriginalFactor = new Dictionary<int, float>();
 
         private static bool FovActive => Plugin.FovFromSettings.Value || Plugin.FieldOfView.Value > 0;
-        private static float _zoom; // 0 — обычный вид, 1 — полное приближение
+        private static float _zoom;
 
-        /// <summary>
-        /// Приближение (как «зум» OptiFine): пока клавиша зажата, угол камеры плавно уменьшается в ZoomFactor раз;
-        /// после отпускания возвращается к углу, который был до приближения. Из LateUpdate — после движков игры
-        /// (CameraFOVEngine меняет угол при прицеливании). Не работает, когда курсор свободен (открыто окно).
-        /// </summary>
         private static float _zoomBaseFov;
         private static Camera _zoomCam;
-        public static float ForceZoom = -1f; // автотест: 0..1 — держать приближение без клавиши
+        public static float ForceZoom = -1f;
         public static void LateTick()
         {
             if (!Plugin.ZoomEnabled.Value) return;
             bool held = ForceZoom > 0f || (Plugin.ZoomHotkey.Value.IsPressed() && !Cursor.visible);
             if (held && _zoom <= 0f)
             {
-                _zoomCam = _camera != null ? _camera : Camera.main; // поиск по тегу — только в момент нажатия
+                _zoomCam = _camera != null ? _camera : Camera.main;
                 if (_zoomCam != null) _zoomBaseFov = _zoomCam.fieldOfView;
             }
             var cam = _zoomCam;
@@ -62,7 +46,6 @@ namespace CardLife.Revival
         public static void Apply(Harmony h)
         {
             if (Plugin.IsServer) return;
-            // Масштаб UI: новому холсту — при включении; всем — при смене настройки (раньше поиск всех раз в секунду).
             h.Patch(AccessTools.Method(typeof(CanvasScaler), "OnEnable"), postfix: new HarmonyMethod(typeof(GraphicsTweaks), nameof(ScalerEnabledPostfix)));
             Plugin.UiScale.SettingChanged += (s, e) => _uiRescan = true;
             h.Patch(AccessTools.Method(typeof(CameraStatsData), nameof(CameraStatsData.PostInjectionProcessing), new[] { typeof(DataImplementor) }),
@@ -97,7 +80,6 @@ namespace CardLife.Revival
             catch (Exception e) { Plugin.Log.LogWarning("FOV: cannot read character camera: " + e.Message); }
         }
 
-        /// <summary>Вертикальный угол Unity для обычного режима.</summary>
         private static float TargetVerticalFov()
         {
             int horizontal = Plugin.FieldOfView.Value > 0 ? Plugin.FieldOfView.Value : PlayerPrefs.GetInt("FOV", 90);
@@ -120,21 +102,13 @@ namespace CardLife.Revival
         {
             UpdateStats();
             if (!FovActive || _camera == null || _stats == null) return;
-            // Применяется при появлении камеры и при смене настроек; если в этот момент игрок целится,
-            // следующий выход из прицела вернёт угол к NormalFOV (переход использует те же значения).
             _camera.fieldOfView = _stats.NormalFOV;
         }
 
-        /// <summary>Из Plugin.Update (клиент).</summary>
         public static void Tick()
         {
-            // Запасной путь: камера персонажа появилась без CameraFOVEngine.Add (тогда до первого
-            // прицеливания у неё угол из префаба). Берём основную камеру с исходным углом JSON.
             if (FovActive && _stats != null && _camera == null)
             {
-                // В мире: MainCamera (мир, depth 0) и ForegroundCamera (руки, depth 1) — по снимкам DebugLog.
-                // Камеру рук не трогаем (отдельный угол для оружия — обычное решение).
-                // Camera.main в Unity 2018 — поиск по тегу: не чаще раза в 30 кадров.
                 var main = Time.frameCount % 30 == 0 ? Camera.main : null;
                 if (main != null && main.name == "MainCamera" && Math.Abs(main.fieldOfView - _origNormal) < 0.5f
                     && GameObject.FindWithTag("LocalPlayer") != null)
@@ -147,7 +121,7 @@ namespace CardLife.Revival
 
             if (FovActive && _camera != null && Time.frameCount >= _nextFovCheck)
             {
-                _nextFovCheck = Time.frameCount + 10; // PlayerPrefs и размер окна — 6 раз в секунду достаточно
+                _nextFovCheck = Time.frameCount + 10;
                 int pref = Plugin.FieldOfView.Value > 0 ? Plugin.FieldOfView.Value : PlayerPrefs.GetInt("FOV", 90);
                 if (Screen.width != _lastW || Screen.height != _lastH || pref != _lastFovPref)
                 {
@@ -159,7 +133,6 @@ namespace CardLife.Revival
             int fps = Plugin.FrameRateLimit.Value;
             if (fps > 0)
             {
-                // Unity игнорирует targetFrameRate при включённом vSync.
                 if (QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0;
                 if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
             }
@@ -183,11 +156,6 @@ namespace CardLife.Revival
             catch (Exception e) { Plugin.Log.LogWarning("UiScale: " + e.Message); }
         }
 
-        /// <summary>
-        /// Масштаб интерфейса: у CanvasScaler в режиме ScaleWithScreenSize уменьшаем опорное разрешение
-        /// (интерфейс крупнее), в ConstantPixelSize умножаем scaleFactor. Исходные значения запоминаются,
-        /// поэтому значение 1.0 возвращает всё как было.
-        /// </summary>
         private static void ScaleUi()
         {
             float requested = Mathf.Clamp(Plugin.UiScale.Value, 0.5f, 3f);
@@ -200,9 +168,6 @@ namespace CardLife.Revival
             if (Math.Abs(requested - 1f) < 0.001f && UiOriginalRef.Count == 0 && UiOriginalFactor.Count == 0) return;
             {
                 int id = scaler.GetInstanceID();
-                // Все холсты игры — виртуальный экран 5120×2880 (ScaleWithScreenSize, Shrink). Увеличение уменьшает
-                // этот экран: полноэкранные окна (меню, инвентарь, Esc) перестают помещаться и наезжают друг на друга.
-                // Поэтому > 1 — только для HUD (элементы у краёв), остальное масштабируется лишь вниз.
                 float scale = IsHudCanvas(scaler.gameObject.name) ? requested : Mathf.Min(requested, 1f);
                 if (scaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
                 {
@@ -219,7 +184,6 @@ namespace CardLife.Revival
             }
         }
 
-        /// <summary>Холсты HUD (имена префабов из дампа Diagnostics в мире, 1.0.62.02).</summary>
         private static readonly string[] HudCanvases =
         {
             "CanvasHotBar", "CanvasHealthBar", "CanvasStaminaBar", "CanvasHunger", "CanvasCompass", "CanvasQuestHUD",

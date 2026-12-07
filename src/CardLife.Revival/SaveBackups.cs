@@ -6,20 +6,6 @@ using UnityEngine;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Этап 3: бэкапы офлайн-мира с ротацией.
-    ///
-    /// Игра сама пишет изменения в OffLineDB_&lt;id&gt;.db по ходу игры (сервер, Requests.Offline.Server.*),
-    /// отдельной кнопки «сохранить» нет. Поэтому «ручное сохранение» здесь — снимок базы по клавише.
-    /// Снимок: своё соединение Mono.Data.Sqlite, BEGIN IMMEDIATE (RESERVED-блокировка: игра в это время
-    /// не может закоммитить запись, читать может), копия файла, ROLLBACK. В SQLite 3.19.3 игры нет
-    /// VACUUM INTO, а в Mono.Data.Sqlite игры нет BackupDatabase (проверено), поэтому так.
-    /// Режим журнала по умолчанию (rollback journal): пока держим RESERVED, файл базы не меняется.
-    ///
-    /// Куда: %LocalLow%\CardLife\CardLife\Backups\&lt;имя базы&gt;\&lt;yyyyMMdd-HHmmss&gt;[-метка].db (+ data).
-    /// Когда: при старте сервера (до загрузки мира), каждые N минут на сервере, при выходе сервера,
-    /// по клавише в клиенте хоста.
-    /// </summary>
     internal static class SaveBackups
     {
         private static string _dbPath;
@@ -38,7 +24,6 @@ namespace CardLife.Revival
                 else Plugin.Log.LogError("GameServerProcess.gameServerProcess not found: no exit backup");
                 return;
             }
-            // MainGameServer: _sqlCaller = new SQLiteAsync(SQLiteUtility.GetOfflineDataDbPath(id))
             var ctor = HarmonyLib.AccessTools.Constructor(HarmonyLib.AccessTools.TypeByName("SQL.SQLite.SQLiteAsync"), new[] { typeof(string) });
             if (ctor == null) { Plugin.Log.LogError("SQLiteAsync(string) not found: backups disabled"); return; }
             h.Patch(ctor, postfix: new HarmonyLib.HarmonyMethod(typeof(SaveBackups), nameof(SqlCtorPostfix)));
@@ -58,7 +43,6 @@ namespace CardLife.Revival
             _nextAuto = Time.realtimeSinceStartup + Plugin.BackupIntervalMinutes.Value * 60f;
         }
 
-        /// <summary>Из Plugin.Update.</summary>
         public static void Tick()
         {
             if (!Plugin.BackupEnabled.Value) return;
@@ -77,7 +61,6 @@ namespace CardLife.Revival
             }
         }
 
-        /// <summary>Клиент хоста: база на этой же машине; имя — по публичному id из файла data.</summary>
         private static bool BackupFromClient(string label)
         {
             var store = new OfflineSinglePlayer.OfflineDataStore();
@@ -86,11 +69,6 @@ namespace CardLife.Revival
             return BackupFile(path, label) != null;
         }
 
-        /// <summary>
-        /// Клиент завершает свой сервер через Process.Kill (FrontEnd.GameServerProcess, сеттер
-        /// gameServerProcess), поэтому OnApplicationQuit на сервере не вызывается. Снимок «exit» делаем
-        /// в клиенте прямо перед этим.
-        /// </summary>
         private static void BeforeServerKillPrefix()
         {
             if (!Plugin.BackupEnabled.Value || Lan.IsJoining) return;
@@ -101,10 +79,6 @@ namespace CardLife.Revival
             BackupFromClient("exit");
         }
 
-        /// <summary>
-        /// «Сохранить и выйти» закрывает клиент через Application.Quit, а сервер завершается вместе с ним
-        /// без своего OnApplicationQuit (проверено логами). Поэтому снимок «exit» делает клиент хоста.
-        /// </summary>
         public static void OnQuit()
         {
             if (!Plugin.BackupEnabled.Value) return;
@@ -120,7 +94,6 @@ namespace CardLife.Revival
             return Plugin.BackupHotkey.Value.IsDown() && !Lan.IsJoining;
         }
 
-        /// <summary>Клиент: был ли игрок в мире в этой сессии (персонаж с тегом LocalPlayer).</summary>
         private static void TrackPlaying()
         {
             if (_playedThisSession || Time.frameCount % 300 != 0) return;
@@ -131,7 +104,7 @@ namespace CardLife.Revival
 
         private static string BackupFile(string dbPath, string label)
         {
-            if (!File.Exists(dbPath)) return null; // новая игра: базы ещё нет, не создаём пустую
+            if (!File.Exists(dbPath)) return null;
             try
             {
                 string dir = Path.Combine(BackupRoot, Path.GetFileNameWithoutExtension(dbPath));

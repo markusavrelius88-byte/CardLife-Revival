@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
@@ -14,39 +14,20 @@ using UnityEngine.Networking.NetworkSystem;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Данные мира для гостя с другой машины.
-    ///
-    /// Офлайн-клиент сам читает из своей OffLineDB два вида данных (Requests.Offline.Client):
-    ///   OfflineLoadTerrainInBoundingBoxRequest — изменённые ячейки ландшафта (таблица terrain);
-    ///   OfflineLoadStructuresInCellRequest     — постройки в ячейке (таблица buildings).
-    /// В онлайне те же интерфейсы реализовывали HTTP-запросы к сервису сохранений
-    /// (Requests.ClientSaving.LoadTerrainInBoundingBoxRequest / LoadStructuresInCellRequest).
-    /// У гостя локальной базы хоста нет, поэтому оба запроса уходят по уже открытому
-    /// UNet-соединению к серверу хоста:
-    ///   1101 (клиент → сервер) StringMessage "id|T|gameId|minX|maxX|minY|maxY|minZ|maxZ|minMod|maxMod"
-    ///                                    или "id|S|gameId|cellId" — только числа;
-    ///   1102 (сервер → клиент) ChunkMessage: части сериализованного результата.
-    /// Сервер выполняет тот же SELECT, что и оригинальный клиентский запрос, своим SQLiteAsync.
-    /// Ответ разбирает оригинальный OnComplete(IDataReader) — формат данных не меняется.
-    /// </summary>
     internal static class WorldDataProxy
     {
         public const short RequestMsgType = 1101;
         public const short ChunkMsgType = 1102;
-        private const int ChunkSize = 16000;      // NetworkWriter.WriteBytesAndSize: длина ushort
+        private const int ChunkSize = 16000;
         private const int ChunksPerFrame = 8;
 
         private const string TerrainType = "Requests.Offline.Client.OfflineLoadTerrainInBoundingBoxRequest";
         private const string StructuresType = "Requests.Offline.Client.OfflineLoadStructuresInCellRequest";
 
-        // Те же запросы, что в оригинальных классах (DoRequest).
         private const string TerrainQuery = "SELECT selectedCells.cellId, binaryData, size, version, modifications FROM (SELECT cellId, gameId FROM terrain WHERE gameId={0} AND posX>={1} AND posX<={2} AND posY>={3} AND posY<={4} AND posZ>={5} AND posZ<={6} AND modifications>={7} AND modifications<{8}) selectedCells LEFT JOIN terrain t ON t.cellId = selectedCells.cellId AND t.gameId = selectedCells.gameId";
         private const string StructuresQuery = "SELECT structureId, itemHashId, resourcesUsedHashId, placedByPublicID, outlineData, outlineDataSize, exclusionZoneId FROM buildings WHERE gameId={0} AND cellId={1}";
 
         public static bool Enabled => Lan.Enabled && Lan.IsJoining && Plugin.LanRemoteWorldData.Value;
-
-        // ---------------- клиент ----------------
 
         private sealed class PendingRequest
         {
@@ -70,7 +51,6 @@ namespace CardLife.Revival
             Plugin.Log.LogInfo("LAN client: world data (terrain, structures) is read from the host");
         }
 
-        /// <summary>Из конструктора ClientConnectionUNet.</summary>
         public static void OnClientCreated(NetworkClient client)
         {
             if (!Enabled) return;
@@ -121,7 +101,6 @@ namespace CardLife.Revival
             }
         }
 
-        /// <summary>Из Plugin.Update (клиент): отправить то, что накопилось до подключения.</summary>
         public static void TickClient()
         {
             if (!Enabled || Pending.Count == 0) return;
@@ -172,8 +151,6 @@ namespace CardLife.Revival
             AccessTools.Method(p.Instance.GetType(), "OnError", new[] { typeof(Exception) })?.Invoke(p.Instance, new object[] { e });
         }
 
-        // ---------------- сервер ----------------
-
         private static ISQL _serverSql;
         private static readonly Queue<KeyValuePair<NetworkConnection, ChunkMessage>> Outgoing = new Queue<KeyValuePair<NetworkConnection, ChunkMessage>>();
 
@@ -184,13 +161,11 @@ namespace CardLife.Revival
             h.Patch(ctor, postfix: new HarmonyMethod(typeof(WorldDataProxy), nameof(SqlCtorPostfix)));
         }
 
-        // MainGameServer: _sqlCaller = new SQLiteAsync(SQLiteUtility.GetOfflineDataDbPath(...))
         private static void SqlCtorPostfix(ISQL __instance, string connectionString)
         {
             if (connectionString != null && connectionString.Contains("/OffLineDB_")) _serverSql = __instance;
         }
 
-        /// <summary>После NetworkServer.Listen.</summary>
         public static void RegisterServerHandler() => NetworkServer.RegisterHandler(RequestMsgType, OnRequest);
 
         private static void OnRequest(NetworkMessage msg)
@@ -258,18 +233,15 @@ namespace CardLife.Revival
             }
         }
 
-        /// <summary>Из Plugin.Update (сервер): ограничиваем отправку, чтобы не переполнить очередь UNet.</summary>
         public static void TickServer()
         {
             for (int i = 0; i < ChunksPerFrame && Outgoing.Count > 0; i++)
             {
                 var item = Outgoing.Dequeue();
                 if (item.Key == null || !item.Key.isConnected) continue;
-                item.Key.SendByChannel(ChunkMsgType, item.Value, 0); // канал 0: ReliableFragmented
+                item.Key.SendByChannel(ChunkMsgType, item.Value, 0);
             }
         }
-
-        // ---------------- общее ----------------
 
         internal sealed class ChunkMessage : MessageBase
         {
@@ -289,7 +261,6 @@ namespace CardLife.Revival
             }
         }
 
-        /// <summary>IDataReader по готовым строкам: ровно то, что вызывают оригинальные OnComplete.</summary>
         private sealed class RowsReader : IDataReader
         {
             private readonly List<object[]> _rows;

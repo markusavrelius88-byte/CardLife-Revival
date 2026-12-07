@@ -9,26 +9,6 @@ using UnityEngine;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Этап 3: настройки мира поверх штатной системы модов.
-    ///
-    /// Мод в CardLife — папка в Mods\ с JSON-файлами, которые целиком заменяют одноимённые файлы из
-    /// GameData; мод выбирается в игре при создании или запуске мира (Mods\ReadMe.txt). Генератор берёт
-    /// оригинальные файлы из GameData установленной игры, меняет только перечисленные поля и пишет
-    /// папку Mods\RevivalWorld. Поля и их смысл подтверждены кодом сервера:
-    ///   DayNight.LengthOfDay/LengthOfNight — секунды, int (DayNightServerEngine, DayNightClientEngine);
-    ///   HungerPoints.LossPer*              — расход сытости (ServerHungerPointsEngine);
-    ///   CreatureStats.DamageMin/DamageMax  — урон существ (AgentSpawnPointSelectionEngine);
-    ///   CreatureStats.Health               — здоровье существ;
-    ///   WeaponStats.MinDamage/MaxDamage    — урон оружия игрока, int (ServerMeleeDamageEngine,
-    ///                                         ServerProjectileSpawningEngine);
-    ///   ToolStats.BaseTime                 — время добычи инструментом (ToolOperationTimeEngine).
-    /// Количество добычи не меняем: ItemsPerUnit — это и размер единицы ресурса в инвентаре, и
-    /// стоимость построек (InventoryResourceCheckFreeSpaceEngine, ServerStructurePlacementEngine).
-    ///
-    /// Окно настроек — клавиша [World] Hotkey (в главном меню). Гостям LAN нужен тот же мод:
-    /// те же значения в их конфиге или копия папки Mods\RevivalWorld.
-    /// </summary>
     internal static class WorldSettings
     {
         public const string ModName = "RevivalWorld";
@@ -42,9 +22,9 @@ namespace CardLife.Revival
         {
             public string File;
             public Regex Field;
-            public Func<double> Factor;  // множитель
-            public Func<double> Absolute; // абсолютное значение (секунды) или NaN
-            public bool Float;            // поле float в коде: писать дробным, даже если в JSON целое
+            public Func<double> Factor;
+            public Func<double> Absolute;
+            public bool Float;
         }
 
         private static IEnumerable<Edit> Edits()
@@ -56,16 +36,12 @@ namespace CardLife.Revival
             yield return Mul("CreatureStats.json", "Health", () => Plugin.CreatureHealth.Value);
             yield return Mul("WeaponStats.json", "MinDamage|MaxDamage", () => Plugin.PlayerDamage.Value);
             yield return Mul("ToolStats.json", "BaseTime", () => Plugin.GatherSpeed.Value > 0 ? 1.0 / Plugin.GatherSpeed.Value : 1.0);
-            // RecipeData.CraftTime / EnchantingRecipeData.CraftTime (float): ContinuousServerCraftingEngine и
-            // ServerEnchantingEngine ждут ровно столько секунд.
             foreach (var f in RecipeFiles)
             {
                 var e = Mul(f, "CraftTime", () => Plugin.CraftSpeed.Value > 0 ? 1.0 / Plugin.CraftSpeed.Value : 1.0);
                 e.Float = true;
                 yield return e;
             }
-            // CharacterBaseStatsData.InventoryResourceCountCap (ushort): предел стопки на сервере
-            // (InventoryMergeValidationServerEngine, ServerStorageEngine) и в клиенте.
             yield return Abs("CharacterBaseStats.json", "InventoryResourceCountCap",
                 () => Plugin.StackSize.Value <= 0 ? 0 : Math.Min(9999, Math.Max(99, Plugin.StackSize.Value)));
         }
@@ -85,7 +61,6 @@ namespace CardLife.Revival
         private static Regex FieldRegex(string field) =>
             new Regex("(\"(?:" + field + ")\"\\s*:\\s*)(-?\\d+(?:\\.\\d+)?(?:[eE]-?\\d+)?)");
 
-        /// <summary>Клиент, при запуске: пересобрать мод по конфигу.</summary>
         public static void Init()
         {
             if (Plugin.IsServer || !Plugin.WorldSettingsEnabled.Value) return;
@@ -108,7 +83,6 @@ namespace CardLife.Revival
                     list.Add(e);
                 }
 
-                // Старую сгенерированную папку удаляем целиком (только свою — по файлу-метке).
                 if (Directory.Exists(modDir))
                 {
                     if (!File.Exists(Path.Combine(modDir, Marker)))
@@ -153,8 +127,6 @@ namespace CardLife.Revival
                 return "Ошибка: " + e.Message;
             }
         }
-
-        // ---------------- окно ----------------
 
         public static void Tick()
         {
@@ -212,7 +184,6 @@ namespace CardLife.Revival
 
         private static Vector2 _scroll;
 
-        /// <summary>Эти значения действуют сразу (их читают Tick-и); «Сохранить» записывает конфиг.</summary>
         private static void DrawGraphicsTab()
         {
             GUILayout.Label("Действует сразу. «Сохранить» — запомнить для следующих запусков.");
@@ -289,7 +260,7 @@ namespace CardLife.Revival
         {
             GUILayout.Label($"{label}: ×{entry.Value:0.00}");
             float v = GUILayout.HorizontalSlider(entry.Value, min, max);
-            entry.Value = Mathf.Round(v * 20f) / 20f; // шаг 0.05
+            entry.Value = Mathf.Round(v * 20f) / 20f;
         }
     }
 }

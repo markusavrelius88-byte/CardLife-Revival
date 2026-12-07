@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,23 +16,10 @@ using User.Server;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Серверная часть LAN (CardlifeGameServer.exe -offline). Офлайн-транспорт UNet в игре
-    /// однопользовательский. Исправляем ровно те места, где это зашито
-    /// (docs/ARCHITECTURE.md §4, docs/NOTES.md):
-    ///  1. ServerConnectionUNet.StartServer: HostTopology(maxDefaultConnections = 1), порт 5055;
-    ///  2. NetworkServerEventListenerUNet.OnMessageReceived: отправитель всегда playerId 0;
-    ///  3. NetworkEventDispatcherServerUNet.RaiseEvent*: всё уходит только игроку 0, targetIds игнорируются;
-    ///  4. PlayerConnectedCallbackUNet.OnSpawnPlayer: персонаж создаётся для последнего подключившегося;
-    ///  5. RemoteCharacterInstantiationUNet: photonViewId всегда 1 (= connectionId первого клиента);
-    ///  6. OfflineValidatePlayerRequestServer: всем выдаётся личность хоста из файла data.
-    /// Для одного игрока поведение совпадает с оригиналом: connectionId 1 → playerId 0.
-    /// </summary>
     internal static class LanServer
     {
         internal static IPlayerIdMap<int> PlayerIdMap;
 
-        /// <summary>connectionId клиента, для которого сейчас создаётся персонаж (Awake идёт внутри Instantiate).</summary>
         internal static int SpawningConnectionId = 1;
 
         private static readonly Dictionary<uint, int> OwnerByNetId = new Dictionary<uint, int>();
@@ -67,7 +54,6 @@ namespace CardLife.Revival
             WorldDataProxy.ApplyServer(h);
         }
 
-        // 1. Порт и число подключений
         private static bool StartServerPrefix(ServerConnectionUNet __instance)
         {
             var cc = new ConnectionConfig();
@@ -79,7 +65,7 @@ namespace CardLife.Revival
                 listening = NetworkServer.Listen(Lan.Port);
                 if (listening)
                 {
-                    NetworkServer.dontListen = true; // как в оригинале
+                    NetworkServer.dontListen = true;
                     WorldDataProxy.RegisterServerHandler();
                     Plugin.Log.LogInfo($"LAN server listening on UDP {Lan.Port} (all interfaces), max {Lan.MaxPlayers} players");
                 }
@@ -92,7 +78,6 @@ namespace CardLife.Revival
 
         private static void CaptureMapPostfix(IPlayerIdMap<int> playerIdMap) => PlayerIdMap = playerIdMap;
 
-        // 2. Отправитель сообщения — игрок этого соединения
         private static bool OnMessageReceivedPrefix(NetworkServerEventListenerUNet __instance, NetworkMessage netMessage)
         {
             var message = netMessage.ReadMessage<NetworkMessageUNet>();
@@ -114,7 +99,6 @@ namespace CardLife.Revival
             return false;
         }
 
-        // 3. Адресная рассылка
         private static bool RaiseEventOthersPrefix(NetworkEventDispatcherServerUNet __instance, byte eventCode, object content)
         {
             var msg = BuildMessage(__instance, eventCode, content);
@@ -157,7 +141,6 @@ namespace CardLife.Revival
             return connId >= 0 && connId < conns.Count ? conns[connId] : null;
         }
 
-        // 4–5. Персонаж для нужного соединения, владелец сообщается клиентам
         private static bool OnSpawnPlayerPrefix(object __instance, int playerid, ref SerialisedVector3 pos)
         {
             if (PlayerIdMap == null || !PlayerIdMap.TryGetPlayer(playerid, out int connId))
@@ -194,14 +177,12 @@ namespace CardLife.Revival
                 OwnerByNetId.Remove(netId);
             try
             {
-                // Как в Photon (autoCleanUp): объекты ушедшего игрока удаляются у всех.
                 NetworkServer.DestroyPlayersForConnection(netMessage.conn);
             }
             catch (Exception e) { Plugin.Log.LogWarning("LAN server: DestroyPlayersForConnection: " + e.Message); }
             BroadcastOwnerMap();
         }
 
-        /// <summary>Каждому клиенту: "me=&lt;его connectionId&gt;;&lt;netId&gt;=&lt;connectionId владельца&gt;;..."</summary>
         private static void BroadcastOwnerMap()
         {
             string owners = string.Join(";", OwnerByNetId.Select(p => p.Key + "=" + p.Value).ToArray());
@@ -212,7 +193,6 @@ namespace CardLife.Revival
             }
         }
 
-        // 6. Гость получает собственную личность (publicId из своего клиента)
         private static bool ValidatePrefix(object __instance)
         {
             try
@@ -230,7 +210,7 @@ namespace CardLife.Revival
 
                 if (!TryParseGuid(publicId, out var guest) || hostId == null ||
                     string.Equals(publicId, hostId, StringComparison.OrdinalIgnoreCase))
-                    return true; // хост: оригинальная логика
+                    return true;
 
                 string name = token != null && token.StartsWith(Lan.NameTokenPrefix) ? token.Substring(Lan.NameTokenPrefix.Length) : "";
                 if (string.IsNullOrEmpty(name)) name = "Guest-" + guest.ToString().Substring(0, 4);

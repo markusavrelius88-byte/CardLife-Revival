@@ -6,19 +6,6 @@ using UnityEngine;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Информационная панель HUD ([HUD], клавиша F6), по мотивам QoL-модов выживалок (часы, координаты, числа на полосах):
-    ///  - день/ночь и сколько реального времени осталось до смены. Источник — Game.Env.VFX.SkyDomeTextures_Controler:
-    ///    animationAmount (0–1, нормированное время аниматора неба) и m_isDay (= значение сервера &lt; 0.5, сеттер
-    ///    lastServerDayNightVal); скорость анимации днём и ночью разная (DayNightClientEngine: AnimationTotalLength·0.5 /
-    ///    LengthOfDay|LengthOfNight), поэтому скорость меряем по ходу игры, а не берём из JSON (мод мог её изменить);
-    ///  - координаты персонажа (объект с тегом LocalPlayer) и направление камеры (С/В/Ю/З, градусы);
-    ///  - сытость числом: у полос здоровья и выносливости число уже есть (LocalHealthVisualizationEngine,
-    ///    StaminaBarEngine — displayedText), у сытости — нет. Значение — BarUpdate.targetValue из
-    ///    Game.UI.FoodBarEngine.OnFoodPointsUpdate (очки 0–MaxHungerPoints, 100 в HungerPoints.json);
-    ///  - реальное время.
-    /// Показывается только в мире и не поверх открытых окон игры (курсор свободен).
-    /// </summary>
     internal static class Hud
     {
         private static SkyDomeTextures_Controler _sky;
@@ -60,7 +47,6 @@ namespace CardLife.Revival
             if (Time.realtimeSinceStartup >= _nextText) { _nextText = Time.realtimeSinceStartup + 0.25f; BuildText(); }
         }
 
-        /// <summary>Скорость animationAmount в секунду, отдельно для дня и ночи (сглаженная).</summary>
         private static void MeasureDayRate()
         {
             if (_sky == null || _sky.pause) { _lastA = -1f; return; }
@@ -122,7 +108,7 @@ namespace CardLife.Revival
         public static void OnGUI()
         {
             if (!Plugin.HudEnabled.Value || _text.Length == 0 || Event.current.type != EventType.Repaint) return;
-            if (Cursor.visible && !AutoTest.Active) return; // открыт инвентарь, меню или консоль
+            if (Cursor.visible && !AutoTest.Active) return;
             if (_style == null)
                 _style = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight, richText = false };
             float scale = Mathf.Clamp(Plugin.UiScale.Value, 0.75f, 2f) * Screen.height / 1080f;

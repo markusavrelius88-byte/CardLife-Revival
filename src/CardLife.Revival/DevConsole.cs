@@ -1,31 +1,11 @@
-using System;
+﻿using System;
 using SRDebugger;
 using UnityEngine;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Этап 3: консоль разработчиков. В игре остался SRDebugger 1.6.2 (Assembly-CSharp-firstpass) с
-    /// командами DevTools.ConsoleInterface (SROptions): режим бога, выдача ресурсов, инструментов,
-    /// оружия, брони, верстаков, перезагрузка GameData, скрытие интерфейса. Кнопки вызова в релизе нет
-    /// (настройки SRDebugger — в ассете). Открываем панель клавишей.
-    ///
-    /// В мире игра держит курсор захваченным (lockState Locked): клики уходят в центр экрана и до кнопок
-    /// панели не доходят (проверено). Пока панель открыта, освобождаем курсор в LateUpdate (после
-    /// движков игры), при закрытии возвращаем прежнее состояние.
-    ///
-    /// Права проверяет сервер по флагам учётной записи ([Offline] UserFlags):
-    ///   режим бога  — только Dev (GodModeServerEngine.GodModeRequested);
-    ///   выдача (Give*) — Dev или GiveInv на неофициальном сервере (GiveInvEngine.InvRequested).
-    /// Гости LAN получают флаги None.
-    /// </summary>
     internal static class DevConsole
     {
-        /// <summary>
-        /// Game.Utilities.EventSystemEngine каждый кадр снимает фокус с EventSystem (EventSystemCL.MockNotInFocus),
-        /// если не открыт игровой интерфейс: UI не получает нажатий. Панель SRDebugger игра не учитывает —
-        /// пока она открыта, этот вызов пропускаем.
-        /// </summary>
         public static void Apply(HarmonyLib.Harmony h)
         {
             if (!Plugin.ConsoleEnabled.Value) return;
@@ -56,7 +36,6 @@ namespace CardLife.Revival
             catch (Exception e) { Plugin.Log.LogError("Console: cannot open SRDebugger panel: " + e.Message); }
         }
 
-        /// <summary>Из Plugin.LateUpdate.</summary>
         public static void LateTick()
         {
             if (!Plugin.ConsoleEnabled.Value) return;
@@ -74,7 +53,6 @@ namespace CardLife.Revival
                 }
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
-                // Фокус мог быть снят до открытия панели — возвращаем (тем же методом, что игра для своих окон).
                 if (UnityEngine.EventSystems.EventSystem.current is EventSystemCL es0 && !es0.isFocused) es0.MockFocus();
                 if (Plugin.DebugLog.Value && Time.frameCount % 120 == 0)
                 {

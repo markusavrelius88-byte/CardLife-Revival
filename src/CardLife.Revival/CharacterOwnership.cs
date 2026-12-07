@@ -4,22 +4,15 @@ using UnityEngine;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Префаб PC_offline несёт Game.Character.ComponentImplementors.OwnerLocalComponentImplementor:
-    /// isLocalPlayer => true и photonId => 1 зашиты. Эти значения читает CharacterOwnerAssignmentEngine
-    /// (и на клиенте, и на сервере), чтобы связать объект с playerId и решить, строить ли локального
-    /// персонажа с камерой. При нескольких игроках у гостя персонаж хоста становился «своим», а на
-    /// сервере все персонажи доставались игроку 0. Подставляем реальные значения для каждого объекта.
-    /// </summary>
     internal static class CharacterOwnership
     {
         private struct Owner
         {
             public bool IsLocal;
-            public int PhotonId; // connectionId владельца на сервере (ключ PlayerIdMap)
+            public int PhotonId;
         }
 
-        private static readonly Dictionary<int, Owner> Owners = new Dictionary<int, Owner>(); // ключ: InstanceID компонента
+        private static readonly Dictionary<int, Owner> Owners = new Dictionary<int, Owner>();
         private static System.Type _type;
 
         public static void Apply(Harmony h)

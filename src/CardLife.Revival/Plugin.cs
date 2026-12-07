@@ -7,11 +7,6 @@ using HarmonyLib;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Точка входа. Загружается BepInEx и в клиент (Cardlife.exe), и в сервер
-    /// (CardlifeGameServer.exe): doorstop (winhttp.dll) лежит в общем корне игры.
-    /// Каждая функция включается и выключается в BepInEx\config\cardlife.revival.cfg.
-    /// </summary>
     [BepInPlugin(Guid, Name, Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -23,7 +18,6 @@ namespace CardLife.Revival
         internal static Plugin Instance;
         internal static bool IsServer;
 
-        // [Offline]
         internal static ConfigEntry<bool> ForceOfflineMode;
         internal static ConfigEntry<bool> ManageOfflineIdentity;
         internal static ConfigEntry<string> PlayerId;
@@ -31,22 +25,18 @@ namespace CardLife.Revival
         internal static ConfigEntry<int> UserFlagsValue;
         internal static ConfigEntry<int> PurchasesValue;
 
-        // [Fixes]
         internal static ConfigEntry<bool> InvariantCulture;
 
-        // [Privacy]
         internal static ConfigEntry<bool> DisableFtpTelemetry;
         internal static ConfigEntry<bool> DisableDeltaDna;
         internal static ConfigEntry<bool> DisableOfflineCcu;
 
-        // [LAN]
         internal static ConfigEntry<bool> LanEnabled;
         internal static ConfigEntry<int> LanMaxPlayers;
         internal static ConfigEntry<int> LanPort;
         internal static ConfigEntry<string> LanJoinHost;
         internal static ConfigEntry<bool> LanRemoteWorldData;
 
-        // [Graphics]
         internal static ConfigEntry<bool> FovFromSettings;
         internal static ConfigEntry<int> FieldOfView;
         internal static ConfigEntry<int> FrameRateLimit;
@@ -54,13 +44,11 @@ namespace CardLife.Revival
         internal static ConfigEntry<float> ShadowDistance;
         internal static ConfigEntry<float> LodBias;
 
-        // [Saves]
         internal static ConfigEntry<bool> BackupEnabled;
         internal static ConfigEntry<int> BackupIntervalMinutes;
         internal static ConfigEntry<int> BackupKeep;
         internal static ConfigEntry<KeyboardShortcut> BackupHotkey;
 
-        // [World]
         internal static ConfigEntry<bool> WorldSettingsEnabled;
         internal static ConfigEntry<KeyboardShortcut> WorldHotkey;
         internal static ConfigEntry<int> DayLengthMinutes;
@@ -75,7 +63,6 @@ namespace CardLife.Revival
         internal static ConfigEntry<float> CraftSpeed;
         internal static ConfigEntry<int> StackSize;
 
-        // [Enhanced]
         internal static ConfigEntry<bool> EnhancedEnabled;
         internal static ConfigEntry<GraphicsEnhance.AaMode> EnhancedAa;
         internal static ConfigEntry<float> TaaSharpness;
@@ -92,7 +79,6 @@ namespace CardLife.Revival
         internal static ConfigEntry<KeyboardShortcut> ZoomHotkey;
         internal static ConfigEntry<float> ZoomFactor;
 
-        // [HUD]
         internal static ConfigEntry<bool> HudEnabled;
         internal static ConfigEntry<KeyboardShortcut> HudHotkey;
         internal static ConfigEntry<bool> HudDayNight;
@@ -100,7 +86,6 @@ namespace CardLife.Revival
         internal static ConfigEntry<bool> HudHunger;
         internal static ConfigEntry<bool> HudClock;
 
-        // [QoL]
         internal static ConfigEntry<KeyboardShortcut> ScreenshotHotkey;
         internal static ConfigEntry<int> ScreenshotSuperSize;
         internal static ConfigEntry<KeyboardShortcut> HideHudHotkey;
@@ -108,11 +93,9 @@ namespace CardLife.Revival
         internal static ConfigEntry<KeyboardShortcut> FpsHotkey;
         internal static ConfigEntry<bool> MuteWhenUnfocused;
 
-        // [Console]
         internal static ConfigEntry<bool> ConsoleEnabled;
         internal static ConfigEntry<KeyboardShortcut> ConsoleHotkey;
 
-        // [Debug]
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<bool> IgnoreUnfocusedInput;
         internal static ConfigEntry<bool> CreatureRemoveFix;
@@ -129,7 +112,6 @@ namespace CardLife.Revival
 
             Instance = this;
             BindConfig();
-            // Ползунки окна настроек меняют значения каждый кадр: сохраняем файл только кнопкой.
             Config.SaveOnConfigSet = false;
             Config.Save();
             ConfigWatcher.Init();
@@ -151,7 +133,6 @@ namespace CardLife.Revival
             catch (Exception e) { Log.LogError("Data directory override failed: " + e); }
             Patches.ApplyAll(_harmony);
 
-            // Профиль второго клиента живёт только в памяти: общий файл data принадлежит хосту.
             if (!IsServer && ManageOfflineIdentity.Value && !Lan.HasProfile)
                 OfflineIdentity.Ensure();
             if (!IsServer) AutoTest.Init();
@@ -188,12 +169,7 @@ namespace CardLife.Revival
             Safe(GHud, 13);
         }
 
-        /// <summary>
-        /// Исключение одной функции не должно останавливать остальные каждый кадр (раньше всё шло одним
-        /// методом Update). Ошибка пишется в лог один раз на функцию, функция продолжает вызываться.
-        /// </summary>
         private static readonly bool[] Failed = new bool[16];
-        // Делегаты один раз: группа методов в вызове создаёт новый объект каждый кадр (C# 7.3).
         private static readonly Action TInput = InputFocus.Tick, TGraphics = GraphicsTweaks.Tick, TConsole = DevConsole.Tick,
             TWorld = WorldSettings.Tick, TQol = Qol.Tick, TBackups = SaveBackups.Tick, TDiag = Diagnostics.Tick,
             TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, TEnhance = GraphicsEnhance.Tick, THud = Hud.Tick, TZoom = GraphicsTweaks.LateTick, GHud = Hud.OnGUI, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;

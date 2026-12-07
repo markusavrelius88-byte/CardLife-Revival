@@ -1,19 +1,9 @@
-using System;
+﻿using System;
 using System.IO;
 using HarmonyLib;
 
 namespace CardLife.Revival
 {
-    /// <summary>
-    /// Отдельная папка данных игры вместо %LocalLow%\CardLife\CardLife: файл учётной записи data, миры
-    /// OffLineDB_*.db, список игр user_*.db, настройки сервера, моды мира, бэкапы. Нужна для:
-    ///   - проверок, которые создают новые миры, не трогая мир игрока;
-    ///   - имитации второго компьютера на одной машине (гость со своей пустой базой и своей личностью).
-    /// Источник: аргумент -revival-datadir &lt;папка&gt; (относительный путь — от папки игры) или переменная
-    /// окружения REVIVAL_DATADIR. Клиент ставит переменную себе, и сервер, которого он запускает, её наследует
-    /// (как и DOORSTOP_*, см. DoorstopEnv). Все 20 обращений игры идут через Application.persistentDataPath —
-    /// патчим его геттер. PlayerPrefs (графика, громкость) хранятся в реестре и остаются общими.
-    /// </summary>
     internal static class DataDir
     {
         public const string EnvName = "REVIVAL_DATADIR";
@@ -32,7 +22,7 @@ namespace CardLife.Revival
             if (!Path.IsPathRooted(dir)) dir = Path.Combine(BepInEx.Paths.GameRootPath, dir);
             Override = Path.GetFullPath(dir).Replace('\\', '/');
             Directory.CreateDirectory(Override);
-            Environment.SetEnvironmentVariable(EnvName, Override); // для дочернего CardlifeGameServer
+            Environment.SetEnvironmentVariable(EnvName, Override);
             Plugin.Log.LogInfo("Data directory override: " + Override);
         }
 
