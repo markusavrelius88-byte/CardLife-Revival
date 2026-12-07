@@ -50,6 +50,56 @@ switch (cmd)
         Console.WriteLine($"Terrain cells: {t.Cells}, decompressed OK: {t.DecompressedOk}, size column matches: {t.SizeMatches}, bytes {t.CompressedBytes} -> {t.RawBytes}");
         break;
     }
+    case "inventory":
+    {
+        string db = DbArg(1);
+        var catalog = ItemCatalog.Build(GameDataSet.Load(game), Localization.Load(game, GetOption("--lang") ?? "Russian"));
+        string hostId = Path.GetFileNameWithoutExtension(db).Replace("OffLineDB_", "");
+        using var save = SaveDatabase.OpenReadOnly(db);
+        using var q = save.Connection.CreateCommand();
+        q.CommandText = "SELECT PublicID, itemHashId, itemCount, slotIndex FROM inventory ORDER BY PublicID, slotIndex";
+        using var r = q.ExecuteReader();
+        string? current = null;
+        while (r.Read())
+        {
+            string player = r.GetString(0);
+            if (player != current)
+            {
+                current = player;
+                Console.WriteLine($"\nИгрок {player}{(player.Equals(hostId, StringComparison.OrdinalIgnoreCase) ? " (хост)" : "")}:");
+            }
+            string hash = r.GetString(1);
+            long count = r.GetInt64(2);
+            var item = catalog.Find(hash);
+            string name = item == null ? $"? {hash}" : item.Name;
+            string amount = item != null && item.ItemsPerUnit > 1 ? $"{count / item.ItemsPerUnit} ({count} фрагм.)" : count.ToString();
+            Console.WriteLine($"  слот {r.GetInt64(3),3}  {name,-32} {amount}");
+        }
+        break;
+    }
+    case "backups":
+    {
+        string db = DbArg(1);
+        var list = SaveBackups.List(db);
+        Console.WriteLine($"Снимки мира {Path.GetFileName(db)}: {list.Count} (в {SaveBackups.BackupDir(db)})");
+        for (int i = 0; i < list.Count; i++)
+            Console.WriteLine($"  {i + 1,3}. {list[i].Time:yyyy-MM-dd HH:mm:ss}  {list[i].Label,-15} {list[i].Size / 1024,7} КБ");
+        Console.WriteLine("Восстановить: CardLife.Tools restore <номер> [база]");
+        break;
+    }
+    case "restore":
+    {
+        if (args.Length < 2) throw new ArgumentException("restore <номер из списка backups> [база]");
+        string db = DbArg(2);
+        var list = SaveBackups.List(db);
+        int n = int.Parse(args[1]);
+        if (n < 1 || n > list.Count) throw new ArgumentOutOfRangeException(nameof(args), $"Нет снимка {n}, всего {list.Count}");
+        var b = list[n - 1];
+        string safety = SaveBackups.Restore(db, b.Path);
+        Console.WriteLine($"Восстановлен снимок {b.Time:yyyy-MM-dd HH:mm:ss} ({b.Label}).");
+        Console.WriteLine($"Прежняя база сохранена: {safety}");
+        break;
+    }
     case "sql":
     {
         // Только чтение: база открывается в режиме ReadOnly.
@@ -63,8 +113,18 @@ switch (cmd)
         break;
     }
     default:
-        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | sql <db> \"<SELECT ...>\"");
+        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | inventory [db] [--lang English] | backups [db] | restore <N> [db] | sql <db> \"<SELECT ...>\"   (вместо db: --datadir <папка>)");
         break;
+}
+
+// База: аргумент на позиции i (если он не опция), --datadir <папка игры с данными> или самая свежая в %LocalLow%.
+string DbArg(int i)
+{
+    if (args.Length > i && !args[i].StartsWith("--")) return args[i];
+    string? dir = GetOption("--datadir");
+    if (dir != null && !Path.IsPathRooted(dir)) dir = Path.Combine(game, dir);
+    return SaveDatabase.FindOfflineDatabases(dir).FirstOrDefault()
+        ?? throw new FileNotFoundException("Не найден OffLineDB_*.db в " + (dir ?? SaveDatabase.DataDirectory));
 }
 
 string? GetOption(string name)

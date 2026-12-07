@@ -420,3 +420,19 @@
 - Утилита: `CardLife.Tools sql <db> "<SELECT>"` (только чтение).
 - `tools\GameUi.ps1`: Invoke-GameHold, Move-GameMouse.
 - Не проверено: два физических ПК, режим бога, расход сытости в моде, запуск с отключённым сетевым адаптером.
+
+## 2026-12-07 — Этап 4: инструменты сохранений
+- `itemHashId` в сохранениях = поле `Data.ID` записи GameData. Словарь строит
+  `Game.InventoryHashIds.MappingHashIdItemKeyEngine` по 12 классам в порядке Weapon, Tool, Structure,
+  TerrainResource, FloraResource, CreatureResource, CreatureSoulResource, CraftingMat, Accessories (класс
+  AccessoryResourceData), Armor, Projectile, UsableResource; при повторе ID берётся первый. Строка типа —
+  `BaseData.type` класса. Поле ID есть и у других типов (CreatureStats повторяет ID существ), но в словарь
+  они не входят — первая версия справочника по всем типам из-за этого давала ложные повторы.
+- Названия: `GameData\LocalizationFiles\Localization_<Язык>.txt`, строки `ключ=значение`
+  (имена файлов из LanguageFiles.json); ключ названия — поле `Name` записи.
+- Core: `Data\ItemCatalog.cs` (Localization, ItemCatalog), `Saves\SaveBackups.cs` (список снимков плагина,
+  восстановление только при закрытой игре, текущая база и её `-journal/-wal/-shm` уходят в `…-before-restore`).
+- Tools: `inventory`, `backups`, `restore <N>`, опция `--datadir`. На реальном сохранении пользователя все 18
+  предметов распознаны (только чтение; восстановление на реальной базе не запускалось, проверено тестом
+  на временных файлах).
+- Тесты: 20/20.

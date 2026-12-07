@@ -54,7 +54,13 @@
 Формат и перенос на другой ПК описаны в [docs/SAVE_FORMAT.md](docs/SAVE_FORMAT.md).
 
 **Бэкапы** плагин делает сам в `...\CardLife\CardLife\Backups\OffLineDB_<id>\`: при запуске, каждые 15 минут,
-при выходе и по **F9**. Хранятся 20 последних снимков. Восстановление: закрыть игру и скопировать нужный
+при выходе и по **F9**. Хранятся 20 последних снимков. Восстановление — при закрытой игре:
+```powershell
+dotnet run --project src\CardLife.Tools -- backups        # список снимков с номерами
+dotnet run --project src\CardLife.Tools -- restore 3      # вернуть снимок №3
+```
+Перед восстановлением текущая база сохраняется в те же `Backups` как `…-before-restore.db`, так что откат
+обратим. Для отдельной папки данных добавьте `--datadir Sandbox/Host`. Можно и вручную: скопировать нужный
 `*.db` поверх `OffLineDB_<id>.db`.
 
 ## Кооператив (LAN, Radmin VPN, ZeroTier, Hamachi)
@@ -122,6 +128,9 @@ dotnet run --project src\CardLife.Tools -- gamedata [--server] [--mods CreativeM
 dotnet run --project src\CardLife.Tools -- get Recipe <ключ>
 dotnet run --project src\CardLife.Tools -- models --all
 dotnet run --project src\CardLife.Tools -- save-info [путь к OffLineDB_*.db]
+dotnet run --project src\CardLife.Tools -- inventory [--lang English]   # инвентарь всех игроков мира с названиями
+dotnet run --project src\CardLife.Tools -- backups | restore <N>
+dotnet run --project src\CardLife.Tools -- sql <база> "SELECT ..."      # только чтение
 ```
 
 ### Прототип на Godot
