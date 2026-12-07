@@ -66,6 +66,12 @@ public class SaveEditorTests
                 string host = SaveEditor.HostId(db);
                 var before = ed.Inventory(host, gameId);
                 long maxUid = before.Max(r => r.UniqueId);
+                using (var ro = SaveDatabase.OpenReadOnly(db)) // чтение без правки (окно CardLife.Manager)
+                {
+                    Assert.Contains(gameId, SaveEditor.Worlds(ro));
+                    Assert.Equal(ed.Players(gameId), SaveEditor.Players(ro, gameId));
+                    Assert.Equal(before, SaveEditor.Inventory(ro, host, gameId));
+                }
 
                 var sand = cat.Find("00483d2f")!;
                 Assert.Equal(990, ed.StackCap(sand)); // 10 фрагментов × 99

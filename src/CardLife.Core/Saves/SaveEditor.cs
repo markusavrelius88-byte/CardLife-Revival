@@ -65,6 +65,19 @@ public sealed class SaveEditor : IDisposable
     public static long ResolveGameId(SaveDatabase db, long? requested)
     {
         if (requested != null) return requested.Value;
+        var ids = Worlds(db);
+        return ids.Count == 1 ? ids[0] : throw new InvalidOperationException(
+            ids.Count == 0 ? "В базе нет ни одного мира" : $"В базе несколько миров ({string.Join(", ", ids)}): укажите --game N");
+    }
+
+    public List<string> Players(long gameId) => Players(_db, gameId);
+    public List<InventoryRow> Inventory(string publicId, long gameId) => Inventory(_db, publicId, gameId);
+
+    // --- чтение без правки (для просмотра, в том числе из базы только для чтения) ---
+
+    /// <summary>Миры в базе: gameId из userlogin, inventory и globaldata.</summary>
+    public static List<long> Worlds(SaveDatabase db)
+    {
         var ids = new SortedSet<long>();
         foreach (var table in new[] { "userlogin", "inventory", "globaldata" })
         {
@@ -73,24 +86,28 @@ public sealed class SaveEditor : IDisposable
             using var r = q.ExecuteReader();
             while (r.Read()) ids.Add(r.GetInt64(0));
         }
-        return ids.Count == 1 ? ids.Min : throw new InvalidOperationException(
-            ids.Count == 0 ? "В базе нет ни одного мира" : $"В базе несколько миров ({string.Join(", ", ids)}): укажите --game N");
+        return ids.ToList();
     }
 
-    public List<string> Players(long gameId)
+    /// <summary>Игроки, входившие в мир (userlogin), по времени первого входа.</summary>
+    public static List<string> Players(SaveDatabase db, long gameId)
     {
         var list = new List<string>();
-        using var q = Cmd("SELECT publicId FROM userlogin WHERE gameId=$g ORDER BY loginTime", ("$g", gameId));
+        using var q = db.Connection.CreateCommand();
+        q.CommandText = "SELECT publicId FROM userlogin WHERE gameId=$g ORDER BY loginTime";
+        q.Parameters.AddWithValue("$g", gameId);
         using var r = q.ExecuteReader();
         while (r.Read()) list.Add(r.GetString(0));
         return list;
     }
 
-    public List<InventoryRow> Inventory(string publicId, long gameId)
+    public static List<InventoryRow> Inventory(SaveDatabase db, string publicId, long gameId)
     {
         var rows = new List<InventoryRow>();
-        using var q = Cmd("SELECT PublicID, gameId, itemHashId, itemCount, uniqueId, slotIndex, resourcesUsedHashId, versionId " +
-                          "FROM inventory WHERE PublicID=$p AND gameId=$g ORDER BY slotIndex", ("$p", publicId), ("$g", gameId));
+        using var q = db.Connection.CreateCommand();
+        q.CommandText = "SELECT PublicID, gameId, itemHashId, itemCount, uniqueId, slotIndex, resourcesUsedHashId, versionId " +
+                        "FROM inventory WHERE PublicID=$p AND gameId=$g ORDER BY slotIndex";
+        q.Parameters.AddWithValue("$p", publicId); q.Parameters.AddWithValue("$g", gameId);
         using var r = q.ExecuteReader();
         while (r.Read())
             rows.Add(new InventoryRow(r.GetString(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5),
@@ -165,18 +182,7 @@ public sealed class SaveEditor : IDisposable
     /// </summary>
     public TransferResult ImportInventory(SaveDatabase source, string srcPlayer, long srcGame, string dstPlayer, long dstGame)
     {
-        // Чтение источника.
-        var items = new List<InventoryRow>();
-        using (var q = source.Connection.CreateCommand())
-        {
-            q.CommandText = "SELECT PublicID, gameId, itemHashId, itemCount, uniqueId, slotIndex, resourcesUsedHashId, versionId " +
-                            "FROM inventory WHERE PublicID=$p AND gameId=$g ORDER BY slotIndex";
-            q.Parameters.AddWithValue("$p", srcPlayer); q.Parameters.AddWithValue("$g", srcGame);
-            using var r = q.ExecuteReader();
-            while (r.Read())
-                items.Add(new InventoryRow(r.GetString(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5),
-                    r.IsDBNull(6) ? null : r.GetString(6), r.IsDBNull(7) ? null : r.GetInt64(7)));
-        }
+        var items = Inventory(source, srcPlayer, srcGame);
         if (items.Count == 0) throw new InvalidOperationException($"У игрока {srcPlayer} в мире {srcGame} источника пустой инвентарь.");
         foreach (var it in items)
             if (_catalog.Find(it.ItemHashId) == null) throw new InvalidOperationException($"Неизвестный предмет {it.ItemHashId}: другие моды или версия игры?");
