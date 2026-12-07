@@ -147,6 +147,60 @@ switch (cmd)
         }
         break;
     }
+    case "players":
+    {
+        string db = DbArg(1);
+        using var save = SaveDatabase.OpenReadOnly(db);
+        using var q = save.Connection.CreateCommand();
+        q.CommandText = "SELECT u.gameId, u.publicId, (SELECT COUNT(*) FROM inventory i WHERE i.PublicID=u.publicId AND i.gameId=u.gameId) " +
+                        "FROM userlogin u ORDER BY u.gameId, u.loginTime";
+        using var r = q.ExecuteReader();
+        string host = SaveEditor.HostId(db);
+        Console.WriteLine($"База {Path.GetFileName(db)}:");
+        while (r.Read())
+            Console.WriteLine($"  мир {r.GetInt64(0)}  {r.GetString(1)}{(r.GetString(1).Equals(host, StringComparison.OrdinalIgnoreCase) ? " (хост)" : "      ")}  предметов: {r.GetInt64(2)}");
+        break;
+    }
+    case "transfer":
+    {
+        // transfer --from <OffLineDB_*.db | папка данных> [--from-player id] [--from-game N]  — в мир цели [--datadir|--db] [--player id] [--game N]
+        string from = GetOption("--from") ?? throw new ArgumentException("transfer --from <база или папка данных> [--from-player id] [--from-game N] [--player id]");
+        if (!from.EndsWith(".db", StringComparison.OrdinalIgnoreCase))
+        {
+            string dir = Path.IsPathRooted(from) ? from : Path.Combine(game, from);
+            from = SaveDatabase.FindOfflineDatabases(dir).FirstOrDefault() ?? throw new FileNotFoundException("Нет OffLineDB_*.db в " + dir);
+        }
+        string db = DbArg(-1);
+        var data = GameDataSet.Load(game);
+        var catalog = ItemCatalog.Build(data, Localization.Load(game, GetOption("--lang") ?? "Russian"));
+        // Источник читается из временной копии: исходный файл не меняется и не блокируется (можно переносить и внутри одной базы).
+        string copy = Path.Combine(Path.GetTempPath(), "cardlife-transfer-" + Guid.NewGuid().ToString("N") + ".db");
+        File.Copy(from, copy);
+        try
+        {
+            using var src = SaveDatabase.OpenReadOnly(copy);
+            long srcGame = SaveEditor.ResolveGameId(src, GetOption("--from-game") is { } fg ? long.Parse(fg) : null);
+            string srcPlayer = GetOption("--from-player") ?? SaveEditor.HostId(from);
+            using var editor = SaveEditor.Open(db, catalog, data);
+            long dstGame = editor.ResolveGameId(GetOption("--game") is { } g ? long.Parse(g) : null);
+            string dstPlayer = GetOption("--player") ?? SaveEditor.HostId(db);
+            if (!editor.Players(dstGame).Contains(dstPlayer, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Игрок {dstPlayer} не входил в мир {dstGame} цели. Игроки: {string.Join(", ", editor.Players(dstGame))}");
+            Console.WriteLine($"Снимок цели перед правкой: {editor.SnapshotPath}");
+            var res = editor.ImportInventory(src, srcPlayer, srcGame, dstPlayer, dstGame);
+            Console.WriteLine($"Перенесено предметов: {res.Items} (прочность: {res.Durability}, зачарования: {res.Enchantments}, свои дизайны: {res.Versions})");
+            Console.WriteLine($"  из {Path.GetFileName(from)} мир {srcGame} игрок {srcPlayer}");
+            Console.WriteLine($"  в  {Path.GetFileName(db)} мир {dstGame} игрок {dstPlayer}");
+            foreach (var (a, b) in res.Slots.Where(s => s.FromSlot != s.ToSlot)) Console.WriteLine($"  слот {a} → {b}");
+            Console.WriteLine("Источник не изменён: вещи скопированы.");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(copy);
+        }
+        break;
+    }
     case "sql":
     {
         // Только чтение: база открывается в режиме ReadOnly.
@@ -160,7 +214,7 @@ switch (cmd)
         break;
     }
     default:
-        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | inventory [db] [--lang English] | backups [db] | restore <N> [db] | items [текст] | give <предмет> <кол-во> [--player id] [--game N] | remove <слот> | sql <db> \"<SELECT ...>\"   (вместо db: --datadir <папка>)");
+        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | inventory [db] [--lang English] | backups [db] | restore <N> [db] | items [текст] | give <предмет> <кол-во> [--player id] [--game N] | remove <слот> | players [db] | transfer --from <db|папка> [--from-player id] [--player id] | sql <db> \"<SELECT ...>\"   (вместо db: --datadir <папка>)");
         break;
 }
 

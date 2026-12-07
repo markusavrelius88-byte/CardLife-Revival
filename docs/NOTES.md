@@ -507,3 +507,21 @@
   текущего PNG по той же формуле, поэтому наш рендер с ней согласован. Проверить можно только сравнением
   снимков из игры.
 - `--verify` печатает подробности по деталям с ошибкой > 60 px.
+
+## 2026-12-07 — Этап 4: перенос вещей между мирами
+- Связанные с предметом данные (декомпилированный сервер):
+  - durability (itemId = uniqueId, gameId, durability) — OfflineLoad/Save/DeleteDurabilityRequest;
+  - enchantments (gameId, itemId, stat0..2, magicEssenceCount, masterwork) — Requests.ServerSaving.OfflineLoad/SaveEnchantmentRequest;
+  - свой дизайн предмета — inventory.versionId → itemVersions (name, revisionNumber, outlineData, outlineDataSize);
+    таблица без gameId, versionId AUTOINCREMENT (OfflineSaveItemVersionRequest вставляет без id),
+    загрузка — OfflineLoadMultipleItemVersionDefinitionRequest по списку versionId.
+- `SaveEditor.ImportInventory`: копия инвентаря игрока из другой базы/мира; новые uniqueId из счётчика цели,
+  новые строки itemVersions, копии durability/enchantments; слоты сохраняются, если свободны (экипировка 50–60 тоже),
+  иначе первый свободный 0–49; всё в одной транзакции, при нехватке места — отказ. Неизвестный hashId — отказ.
+- Tools: `players`, `transfer --from <db|папка> [--from-player] [--from-game]`. Источник читается из временной копии.
+- Проверено: тест на копиях реального сохранения (хост → гость в той же базе: слоты без пересечений, прочность,
+  дизайны, новые id); в игре — вещи из основного мира пользователя (только чтение, хэш файла не изменился) в новый
+  мир `Sandbox/Xfer`: 16 предметов, шлем и доспех надеты (броня 1650, выносливость 504), прочность частичная как в
+  исходнике, 2 своих дизайна; после выхода всё на месте. Тесты 29/29.
+- Не проверено: зачарованные предметы (в доступных сохранениях их нет); вид предмета со своим дизайном в руке
+  (outlineData перенесена байт в байт — гипотеза, что игра покажет его так же).

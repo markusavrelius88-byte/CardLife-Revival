@@ -108,6 +108,65 @@ public class SaveEditorTests
     }
 }
 
+public class TransferTests
+{
+    [Fact]
+    public void HostInventoryCopiesToAnotherPlayerWithLinkedRows()
+    {
+        if (GameFiles.Root == null || SaveBackups.GameIsRunning()) return;
+        var real = SaveDatabase.FindOfflineDatabases().FirstOrDefault();
+        if (real == null) return;
+        var data = GameDataSet.Load(GameFiles.Root);
+        var cat = ItemCatalog.Build(data, Localization.Load(GameFiles.Root, "English"));
+        string dir = Path.Combine(Path.GetTempPath(), "cl-tr-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string srcPath = Path.Combine(dir, "src.db"), dst = Path.Combine(dir, Path.GetFileName(real));
+        File.Copy(real, srcPath); File.Copy(real, dst);
+        try
+        {
+            using var src = SaveDatabase.OpenReadOnly(srcPath);
+            string host = SaveEditor.HostId(real);
+            long game = SaveEditor.ResolveGameId(src, null);
+            using var ed = SaveEditor.Open(dst, cat, data, snapshot: false);
+            string? other = ed.Players(game).FirstOrDefault(p => !p.Equals(host, StringComparison.OrdinalIgnoreCase));
+            if (other == null) return; // в сохранении нет второго игрока
+            var srcItems = ed.Inventory(host, game);
+            var before = ed.Inventory(other, game);
+            if (srcItems.Count + before.Count > 61) return;
+
+            long Count(SaveDatabase db, string sql)
+            {
+                using var q = db.Connection.CreateCommand();
+                q.CommandText = sql;
+                return Convert.ToInt64(q.ExecuteScalar());
+            }
+            long versionsBefore = Count(src, "SELECT COUNT(*) FROM itemVersions");
+            long srcDurability = Count(src, $"SELECT COUNT(*) FROM durability d JOIN inventory i ON i.uniqueId=d.itemId AND i.gameId=d.gameId WHERE i.PublicID='{host}' AND i.gameId={game}");
+            long srcVersions = srcItems.Where(i => i.VersionId != null).Select(i => i.VersionId).Distinct().Count();
+
+            var res = ed.ImportInventory(src, host, game, other, game);
+
+            var after = ed.Inventory(other, game);
+            Assert.Equal(srcItems.Count, res.Items);
+            Assert.Equal(before.Count + srcItems.Count, after.Count);
+            Assert.Equal(after.Count, after.Select(r => r.SlotIndex).Distinct().Count());        // слоты не пересекаются
+            Assert.Equal(srcDurability, res.Durability);
+            Assert.Equal(srcVersions, res.Versions);
+            var added = after.Where(r => !before.Any(b => b.UniqueId == r.UniqueId)).ToList();
+            Assert.Equal(srcItems.Select(i => (i.ItemHashId, i.Count)).Order(), added.Select(i => (i.ItemHashId, i.Count)).Order());
+            Assert.All(added, a => Assert.True(a.UniqueId > srcItems.Max(s => s.UniqueId)));       // новые id из счётчика
+            if (srcVersions > 0)
+                Assert.All(added.Where(a => a.VersionId != null), a => Assert.True(a.VersionId > versionsBefore)); // новые строки itemVersions
+            Assert.Equal(srcItems.Count, ed.Inventory(host, game).Count);                         // у хоста ничего не пропало
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(dir, true);
+        }
+    }
+}
+
 public class BackupTests
 {
     [Fact]

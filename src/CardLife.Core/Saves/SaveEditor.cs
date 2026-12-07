@@ -60,14 +60,19 @@ public sealed class SaveEditor : IDisposable
     public long StackCap(ItemInfo item) => StackableTypes.Contains(item.Type) ? (long)item.ItemsPerUnit * _countCap : 1;
 
     /// <summary>Номер мира: единственный gameId в базе (иначе нужно указать явно).</summary>
-    public long ResolveGameId(long? requested)
+    public long ResolveGameId(long? requested) => ResolveGameId(_db, requested);
+
+    public static long ResolveGameId(SaveDatabase db, long? requested)
     {
         if (requested != null) return requested.Value;
         var ids = new SortedSet<long>();
         foreach (var table in new[] { "userlogin", "inventory", "globaldata" })
-            using (var q = Cmd($"SELECT DISTINCT gameId FROM {table}"))
-            using (var r = q.ExecuteReader())
-                while (r.Read()) ids.Add(r.GetInt64(0));
+        {
+            using var q = db.Connection.CreateCommand();
+            q.CommandText = $"SELECT DISTINCT gameId FROM {table}";
+            using var r = q.ExecuteReader();
+            while (r.Read()) ids.Add(r.GetInt64(0));
+        }
         return ids.Count == 1 ? ids.Min : throw new InvalidOperationException(
             ids.Count == 0 ? "В базе нет ни одного мира" : $"В базе несколько миров ({string.Join(", ", ids)}): укажите --game N");
     }
@@ -145,6 +150,123 @@ public sealed class SaveEditor : IDisposable
         }
         tx.Commit();
         return row;
+    }
+
+    public sealed record TransferResult(int Items, int Durability, int Enchantments, int Versions, List<(long FromSlot, long ToSlot)> Slots);
+
+    /// <summary>
+    /// Скопировать инвентарь игрока из другой базы (или другого мира этой) в этот мир. Как игра хранит связанные данные
+    /// (декомпилированный сервер): durability (itemId = uniqueId, gameId) — OfflineSave/LoadDurabilityRequest;
+    /// enchantments (gameId, itemId, stat0..2, magicEssenceCount, masterwork) — OfflineSave/LoadEnchantmentRequest;
+    /// свой дизайн предмета — inventory.versionId → itemVersions (без gameId, versionId AUTOINCREMENT,
+    /// OfflineSaveItemVersionRequest). Новые uniqueId — из счётчика этого мира, versionId — новые строки itemVersions.
+    /// Слоты: тот же, если свободен (экипировка 50–60 — тот же слот, иначе в рюкзак), иначе первый свободный 0–49;
+    /// если места не хватает всем — ничего не меняется.
+    /// </summary>
+    public TransferResult ImportInventory(SaveDatabase source, string srcPlayer, long srcGame, string dstPlayer, long dstGame)
+    {
+        // Чтение источника.
+        var items = new List<InventoryRow>();
+        using (var q = source.Connection.CreateCommand())
+        {
+            q.CommandText = "SELECT PublicID, gameId, itemHashId, itemCount, uniqueId, slotIndex, resourcesUsedHashId, versionId " +
+                            "FROM inventory WHERE PublicID=$p AND gameId=$g ORDER BY slotIndex";
+            q.Parameters.AddWithValue("$p", srcPlayer); q.Parameters.AddWithValue("$g", srcGame);
+            using var r = q.ExecuteReader();
+            while (r.Read())
+                items.Add(new InventoryRow(r.GetString(0), r.GetInt64(1), r.GetString(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5),
+                    r.IsDBNull(6) ? null : r.GetString(6), r.IsDBNull(7) ? null : r.GetInt64(7)));
+        }
+        if (items.Count == 0) throw new InvalidOperationException($"У игрока {srcPlayer} в мире {srcGame} источника пустой инвентарь.");
+        foreach (var it in items)
+            if (_catalog.Find(it.ItemHashId) == null) throw new InvalidOperationException($"Неизвестный предмет {it.ItemHashId}: другие моды или версия игры?");
+
+        // Раскладка по слотам цели.
+        var used = Inventory(dstPlayer, dstGame).Select(r => r.SlotIndex).ToHashSet();
+        var plan = new List<(InventoryRow Row, long Slot)>();
+        var deferred = new List<InventoryRow>();
+        foreach (var it in items)
+        {
+            if (it.SlotIndex >= 0 && it.SlotIndex <= 60 && used.Add(it.SlotIndex)) plan.Add((it, it.SlotIndex));
+            else deferred.Add(it);
+        }
+        foreach (var it in deferred)
+        {
+            int free = Enumerable.Range(0, StorageSlots).FirstOrDefault(s => !used.Contains(s), -1);
+            if (free < 0) throw new InvalidOperationException($"В инвентаре цели не хватает места: {deferred.Count} предметов без слота. Ничего не изменено.");
+            used.Add(free);
+            plan.Add((it, free));
+        }
+
+        using var tx = _db.Connection.BeginTransaction();
+        long uid = NextUniqueIdBase(dstGame);
+        var versionMap = new Dictionary<long, long>();
+        int dur = 0, ench = 0;
+        var slots = new List<(long, long)>();
+        foreach (var (it, slot) in plan)
+        {
+            uid++;
+            long? version = null;
+            if (it.VersionId is long v)
+            {
+                if (!versionMap.TryGetValue(v, out long nv))
+                {
+                    nv = CopyVersion(source, v, tx);
+                    versionMap[v] = nv;
+                }
+                version = nv;
+            }
+            Exec(tx, "INSERT INTO inventory (PublicID, itemHashId, uniqueId, itemCount, gameId, resourcesUsedHashId, slotIndex, versionId) " +
+                     "VALUES ($p, $h, $u, $c, $g, $r, $s, $v)",
+                ("$p", dstPlayer), ("$h", it.ItemHashId), ("$u", uid), ("$c", it.Count), ("$g", dstGame),
+                ("$r", (object?)it.ResourcesUsed ?? DBNull.Value), ("$s", slot), ("$v", (object?)version ?? DBNull.Value));
+            dur += CopyRows(source, tx, "durability", "itemId", it.UniqueId, srcGame, uid, dstGame, ["durability"]);
+            ench += CopyRows(source, tx, "enchantments", "itemId", it.UniqueId, srcGame, uid, dstGame,
+                ["stat0", "stat1", "stat2", "magicEssenceCount", "masterwork"]);
+            slots.Add((it.SlotIndex, slot));
+        }
+        SaveCounter(dstGame, uid, tx);
+        tx.Commit();
+        return new TransferResult(plan.Count, dur, ench, versionMap.Count, slots);
+    }
+
+    private long CopyVersion(SaveDatabase source, long versionId, SqliteTransaction tx)
+    {
+        using var q = source.Connection.CreateCommand();
+        q.CommandText = "SELECT name, revisionNumber, outlineData, outlineDataSize FROM itemVersions WHERE versionId=$v";
+        q.Parameters.AddWithValue("$v", versionId);
+        using var r = q.ExecuteReader();
+        if (!r.Read()) throw new InvalidOperationException($"В источнике нет itemVersions.versionId={versionId}");
+        Exec(tx, "INSERT INTO itemVersions (name, revisionNumber, outlineData, outlineDataSize) VALUES ($n, $r, $d, $s)",
+            ("$n", r.IsDBNull(0) ? DBNull.Value : r.GetString(0)), ("$r", r.GetInt64(1)), ("$d", (byte[])r.GetValue(2)), ("$s", r.GetInt64(3)));
+        using var id = Cmd("SELECT last_insert_rowid()");
+        id.Transaction = tx;
+        return Convert.ToInt64(id.ExecuteScalar());
+    }
+
+    private int CopyRows(SaveDatabase source, SqliteTransaction tx, string table, string idCol, long srcId, long srcGame, long dstId, long dstGame, string[] cols)
+    {
+        using var q = source.Connection.CreateCommand();
+        q.CommandText = $"SELECT {string.Join(", ", cols)} FROM {table} WHERE {idCol}=$i AND gameId=$g";
+        q.Parameters.AddWithValue("$i", srcId); q.Parameters.AddWithValue("$g", srcGame);
+        using var r = q.ExecuteReader();
+        int n = 0;
+        while (r.Read())
+        {
+            var ps = new List<(string, object)> { ("$i", dstId), ("$g", dstGame) };
+            for (int c = 0; c < cols.Length; c++) ps.Add(("$c" + c, r.GetValue(c)));
+            Exec(tx, $"INSERT OR REPLACE INTO {table} ({idCol}, gameId, {string.Join(", ", cols)}) " +
+                     $"VALUES ($i, $g, {string.Join(", ", cols.Select((_, c) => "$c" + c))})", ps.ToArray());
+            n++;
+        }
+        return n;
+    }
+
+    private void Exec(SqliteTransaction tx, string sql, params (string Name, object Value)[] ps)
+    {
+        using var c = Cmd(sql, ps);
+        c.Transaction = tx;
+        c.ExecuteNonQuery();
     }
 
     /// <summary>Текущий максимум: счётчик игры, но не меньше уже занятых id (на случай рассинхрона).</summary>
