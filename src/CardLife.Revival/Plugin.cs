@@ -78,6 +78,7 @@ namespace CardLife.Revival
         // [Debug]
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<bool> IgnoreUnfocusedInput;
+        internal static ConfigEntry<bool> CreatureRemoveFix;
 
         private Harmony _harmony;
 
@@ -226,6 +227,9 @@ namespace CardLife.Revival
             IgnoreUnfocusedInput = Config.Bind("Fixes", "IgnoreUnfocusedInput", true,
                 "Не принимать клавиатуру и мышь, пока окно игры не активно (в оригинале Rewired читает их и после Alt+Tab; " +
                 "два клиента на одном ПК двигались вместе).");
+            CreatureRemoveFix = Config.Bind("Fixes", "CreatureRemoveFix", true,
+                "Не падать в CreatureAudioEngine.Remove, если у существа нет записи в данных (KeyNotFoundException при выходе " +
+                "из мира и отключении гостя — ошибка оригинала, прерывала удаление сущностей Svelto).");
             DebugLog = Config.Bind("Debug", "DebugLog", false,
                 "Писать BepInEx\\revival-<client|server>-<pid>.log без буферизации и раз в 5 с снимок персонажей.");
         }

@@ -525,3 +525,24 @@
   исходнике, 2 своих дизайна; после выхода всё на месте. Тесты 29/29.
 - Не проверено: зачарованные предметы (в доступных сохранениях их нет); вид предмета со своим дизайном в руке
   (outlineData перенесена байт в байт — гипотеза, что игра покажет его так же).
+
+## 2026-12-07 — ROADMAP A1, A2, B1
+- План работ сведён в `docs/ROADMAP.md`; дальше задачи выполняются по нему без подтверждений (решение пользователя).
+- B1, логи сервера: `Logging.RemoteLogger` пишет в log4net только Error/Exception (KibanaLogger), поэтому
+  `server.log` получает лишь ошибки. Последние — 05:30–05:40 (`OfflineSavePlayerSpawnPointRequest`: «10 values for 7
+  columns» — запятая в числах ru-RU) — до исправления локали. С тех пор ошибок сервера нет; файл не «потерян».
+- B1, клиент: 34 × KeyNotFoundException в `Game.Fauna.CreatureAudioEngine.Remove` (`dataDB.GetValue<CreatureData>(creatureKey)`),
+  все в 17:32 — гость при отключении от хоста; исключение прерывает колбэк удаления Svelto. Исправление
+  `BugFixes.cs`, `[Fixes] CreatureRemoveFix`: HarmonyX finalizer гасит только KeyNotFoundException этого метода
+  (отписки StopNotify уже выполнены до этой строки, пропускается лишь остановка звука). Воспроизвести не удалось:
+  одиночный клиент с убитым сервером и гость с убитым сервером хоста — ошибки не было и до финализатора не
+  дошло (существа без данных не попались). Статус: установлено, в деле не наблюдалось.
+- Оставшиеся ошибки клиента — из оригинала: «no durabilityNode on client» (DurabilityGUIEngineClient, гонка
+  сообщений при загрузке), «Could not find renderer material» для ручек инструментов.
+- A1: Diagnostics (DebugLog, сервер) — постфиксы `GodModeServerEngine.GodModeRequested` и сеттера
+  `GodModeComponentImplementor.godModeEnabled`. F10 → GodMode при UserFlags=1: «GodMode component: godModeEnabled = True».
+  Урон отменяет `ServerCharacterHealthEngine.CheckGodMode` (по коду); падением не проверяли.
+- A2: Diagnostics (DebugLog, клиент) — префикс `Game.UI.FoodBarEngine.OnFoodPointsUpdate` (BarUpdate.targetValue).
+  HungerRate=0 (мод RevivalWorld, LossPer* = 0): 100 всё время (≈5.5 мин, часть — ходьба). Контроль HungerRate=1:
+  100 первые ≈3 мин (запас переваривания, MaxHungerDigestionPoints 50 — гипотеза), затем 59 → 56 к 6-й минуте.
+- Конфиг возвращён (DebugLog=false, UserFlags=0, HungerRate=1), песочницы и сгенерированный мод удалены.

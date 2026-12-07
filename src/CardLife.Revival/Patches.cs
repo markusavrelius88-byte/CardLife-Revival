@@ -23,6 +23,8 @@ namespace CardLife.Revival
                 try { DevConsole.Apply(h); }
                 catch (Exception e) { Plugin.Log.LogError("DevConsole: " + e); }
             }
+            try { BugFixes.Apply(h); }
+            catch (Exception e) { Plugin.Log.LogError("BugFixes: " + e); }
             try { Diagnostics.ApplyPatches(h); }
             catch (Exception e) { Plugin.Log.LogError("Diagnostics: " + e); }
 

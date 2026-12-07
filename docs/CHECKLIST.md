@@ -43,9 +43,9 @@ Cardlife.exe -revival-datadir Sandbox/Guest -revival-join <IP хоста, нап
 | 3.6 | `[Saves]` автоснимки | Играть > `BackupIntervalMinutes` | `%LocalLow%\CardLife\CardLife\Backups\OffLineDB_<id>\*-start/auto/exit.db` | ✅ |
 | 3.7 | `[Saves] BackupHotkey` | F9 в мире | Снимок `*-manual.db`, строка в `LogOutput.log` | ✅ |
 | 3.8 | `[Console]` | F10 в мире | Панель разработчиков, вкладка Options | ✅ |
-| 3.9 | Команды консоли | `[Offline] UserFlags = 3` → GodMode, Give* | Работают (сервер проверяет флаги) | ✅ GiveTools выдал 34 предмета («GiveInv Tools» в логе сервера); GodMode ➖. Исправлено: в мире кнопки панели не нажимались |
+| 3.9 | Команды консоли | `[Offline] UserFlags = 3` → GodMode, Give* | Работают (сервер проверяет флаги) | ✅ GiveTools выдал 34 предмета («GiveInv Tools» в логе сервера); GodMode ✅: сервер выставил `godModeEnabled = True` (диагностика DebugLog); урон при нём отменяет `ServerCharacterHealthEngine.CheckGodMode` (по коду, падением не проверяли). Исправлено: в мире кнопки панели не нажимались |
 | 3.10 | `[World]` окно | F11 в главном меню → ползунки → «Сохранить и создать мод» | Папка `Mods\RevivalWorld`, мод в списке при создании мира | ✅ |
-| 3.11 | `[World]` в мире | Мир с модом RevivalWorld, день 30 мин, голод 0 | Длинный день, сытость не падает | ✅ день и ночь по 1 мин: ночь → день → ночь за ~2 мин (яркость неба по снимкам); голод ➖ |
+| 3.11 | `[World]` в мире | Мир с модом RevivalWorld, день 30 мин, голод 0 | Длинный день, сытость не падает | ✅ день и ночь по 1 мин: ночь → день → ночь за ~2 мин (яркость неба по снимкам); голод ✅: при `HungerRate = 0` полоса сытости 100 за 5 мин с ходьбой, контроль при 1 — 100 → 56 за 6 мин |
 | 3.12 | `[Privacy]` | Сетевой монитор / брандмауэр | Нет запросов к freejamgames / cardlifegame / deltadna / FTP | ✅ по логам |
 | 3.13 | Логи | После игры | `game\Logs\client.log`, `server.log` (UDP-логи на logs.freejamgames.com отключены) | ✅ |
 | 3.15 | `[Fixes] IgnoreUnfocusedInput` | Alt+Tab в другое окно, нажимать клавиши | Персонаж не реагирует; первый клик после возврата только активирует окно | ✅ два клиента на одном ПК больше не двигаются вместе |
