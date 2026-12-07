@@ -48,9 +48,33 @@ public sealed class TerrainChunk
         var o = Origin;
         for (int x = -1; x <= Size + 1; x++)
             for (int z = -1; z <= Size + 1; z++)
+            {
+                double wx = o.X + x * VoxelSize, wz = o.Z + z * VoxelSize, h = gen.Height(wx, wz);
                 for (int y = -1; y <= Size + 1; y++)
-                    _d[Idx(x, y, z)] = gen.Density(o.X + x * VoxelSize, o.Y + y * VoxelSize, o.Z + z * VoxelSize);
+                    _d[Idx(x, y, z)] = gen.Density(wx, o.Y + y * VoxelSize, wz, h);
+            }
     }
+
+    /// <summary>Заполнить кусок одной плотностью (заведомо воздух или заведомо земля).</summary>
+    public void Fill(float value) => Array.Fill(_d, value);
+
+    /// <summary>Быстрая проверка до генерации: весь кусок заведомо выше или ниже поверхности (без пещер у поверхности).</summary>
+    public static bool MayHaveSurface(TerrainGenerator gen, int cx, int cy, int cz, float voxelSize = 1f)
+    {
+        float span = Size * voxelSize, x0 = cx * span, y0 = cy * span, z0 = cz * span;
+        double min = double.MaxValue, max = double.MinValue;
+        for (int i = 0; i <= 4; i++)
+            for (int j = 0; j <= 4; j++)
+            {
+                double h = gen.Height(x0 + span * i / 4, z0 + span * j / 4);
+                min = Math.Min(min, h); max = Math.Max(max, h);
+            }
+        // Запас: рельеф между точками выборки и пещеры (они только под землёй, но могут подходить к границе куска).
+        return y0 <= max + 4 && y0 + span >= min - 40;
+    }
+
+    /// <summary>Весь кусок — сплошная земля (нужен для решения, строить ли его соседа); проверка по плотности.</summary>
+    public bool IsSolid() { foreach (var v in _d) if (v <= 0) return false; return true; }
 
     /// <summary>Есть ли поверхность (смена знака) в этом куске — пустые куски не строятся.</summary>
     public bool HasSurface()

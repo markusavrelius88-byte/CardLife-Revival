@@ -31,9 +31,12 @@ public sealed class TerrainGenerator
     }
 
     /// <summary>Плотность в точке: расстояние до поверхности по вертикали, минус пещеры под землёй.</summary>
-    public float Density(double x, double y, double z)
+    public float Density(double x, double y, double z) => Density(x, y, z, Height(x, z));
+
+    /// <summary>То же с уже посчитанной высотой столбца (генерация куска считает её один раз на столбец).</summary>
+    public float Density(double x, double y, double z, double height)
     {
-        double d = Height(x, z) - y;
+        double d = height - y;
         if (d > 4) // пещеры не выходят к самой поверхности
         {
             double c = Math.Abs(_caves.Sample(x / 28, y / 18, z / 28));
