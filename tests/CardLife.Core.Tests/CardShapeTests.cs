@@ -1,4 +1,4 @@
-using CardLife.Core.Data;
+﻿using CardLife.Core.Data;
 using CardLife.Core.Models;
 
 namespace CardLife.Core.Tests;
@@ -93,5 +93,33 @@ public class CardShapeTests
         Assert.Equal(0.125, CardTypes.Thickness(data, "Card_Full"));
         Assert.Equal(0.03125, CardTypes.Thickness(data, "Card_Quarter"));
         Assert.Equal(0.125, CardTypes.Thickness(data, "NoSuchType")); // как GetCardDataForPart → Default
+    }
+}
+
+public class UnityMaterialsTests
+{
+    /// <summary>Экспорт AssetRipper (extracted\assetripper, вне git) — если его нет, проверка пропускается.</summary>
+    private static UnityMaterials? Open() =>
+        GameFiles.Root == null ? null : UnityMaterials.TryOpen(Path.Combine(GameFiles.Root, "..", "extracted", "assetripper"));
+
+    [Fact]
+    public void DefaultCardboardResolvesToGameTextures()
+    {
+        var mats = Open();
+        if (mats == null) return;
+        var data = GameDataSet.Load(GameFiles.Root!);
+        var (face, edge) = CardTypes.Materials(data, "");
+        Assert.Equal("Materials/Card/M_AFlute_Face", face);
+        Assert.Equal("Materials/Card/M_AFlute_Edge", edge);
+        Assert.Equal("T_Cardboard_Face_BC.png", Path.GetFileName(mats.MainTexture(face)));
+        Assert.Equal("T_Cardboard_Edge_BC.png", Path.GetFileName(mats.MainTexture(edge)));
+        Assert.Equal("T_Cardboard_Face_N.png", Path.GetFileName(mats.Textures(face!)["_BumpMap"]));
+
+        // Все материалы CardTypes.json (1.0.62.02): 170, из них 153 с текстурой. Остальные — не ошибка: 6 материалов руд
+        // (Carborundum, Mythril, Protonium) в ресурсах игры нет, у 5 пустой _MainTex, у 6 кристаллов шейдер без _MainTex.
+        var names = data.Resolved["Card"].Values.SelectMany(d => new[] { d.GetValueOrDefault("FaceMaterialName")?.ToString(), d.GetValueOrDefault("EdgeMaterialName")?.ToString() })
+            .Where(n => n != null).Distinct().ToList();
+        int resolved = names.Count(n => mats.MainTexture(n) != null);
+        Assert.True(resolved >= 150, $"resolved {resolved}/{names.Count}");
     }
 }

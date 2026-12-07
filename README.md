@@ -198,7 +198,15 @@ dotnet build src\CardLife.Client
 tools\godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe --path src\CardLife.Client
 ```
 Стрелки ← → переключают модели, мышь вращает, колесо приближает. Детали — картон с толщиной из
-`CardTypes.json`, форма и точка опоры — по правилам импорта игры; вместо текстур Unity — цвет картона.
+`CardTypes.json`, форма и точка опоры — по правилам импорта игры.
+
+**Текстуры картона** берутся из вашей игры. Один раз выполните экспорт (скачает AssetRipper 2.0.0 с GitHub с
+проверкой SHA-256 в `tools\assetripper\`, выгрузит ~2 ГБ в `extracted\assetripper\`, обе папки вне git):
+```powershell
+.\tools\Export-Assets.ps1
+```
+Материал детали — `FaceMaterialName` / `EdgeMaterialName` её типа карты, UV лицевых граней и торцов — по формулам
+импортёра игры (гофра на торцах). Без экспорта прототип рисует цветом. `--debug-edges` красит торцы в красный.
 Сверка формы с данными игры по всем моделям: `... --headless --path src\CardLife.Client -- --verify`.
 Оценка полного порта — в [docs/STAGE4_PLAN.md](docs/STAGE4_PLAN.md).
 

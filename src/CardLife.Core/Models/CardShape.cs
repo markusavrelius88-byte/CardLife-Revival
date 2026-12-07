@@ -16,6 +16,17 @@ public static class CardTypes
         var d = (cardType.Length > 0 ? data.Get("Card", cardType) : null) ?? data.Get("Card", "Default");
         return d != null && d.TryGetValue("Thickness", out var t) && t != null ? Convert.ToDouble(t, System.Globalization.CultureInfo.InvariantCulture) : 0.125;
     }
+
+    /// <summary>
+    /// Пути материалов для Resources.Load (Game.DataLoader.CardData.FaceMaterialName / EdgeMaterialName),
+    /// например «Materials/Card/M_AFlute_Face». Неизвестный тип — как Default.
+    /// </summary>
+    public static (string? Face, string? Edge) Materials(GameDataSet data, string cardType)
+    {
+        var d = (cardType.Length > 0 ? data.Get("Card", cardType) : null) ?? data.Get("Card", "Default");
+        string? S(string k) => d != null && d.TryGetValue(k, out var v) ? v?.ToString() : null;
+        return (S("FaceMaterialName"), S("EdgeMaterialName"));
+    }
 }
 
 /// <summary>

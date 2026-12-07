@@ -87,8 +87,20 @@ public sealed class GameDataSet
     /// <summary>Тип → ключ → итоговые данные после наложения Default и слоёв.</summary>
     public IReadOnlyDictionary<string, Dictionary<string, Dictionary<string, object?>>> Resolved => _resolved ??= Resolve();
 
-    public Dictionary<string, object?>? Get(string type, string key) =>
-        Resolved.TryGetValue(type, out var byKey) && byKey.TryGetValue(key, out var v) ? v : null;
+    /// <summary>Итоговые данные записи. Ключ «Default» — наложение всех записей Default этого типа по слоям
+    /// (в <see cref="Resolved"/> их нет: они только основа для остальных ключей).</summary>
+    public Dictionary<string, object?>? Get(string type, string key)
+    {
+        if (key == "Default")
+        {
+            var defs = Records.Where(r => r.Key == "Default" && r.Type == type).ToList();
+            if (defs.Count == 0) return null;
+            var obj = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var d in defs) Overwrite(obj, d.Data);
+            return obj;
+        }
+        return Resolved.TryGetValue(type, out var byKey) && byKey.TryGetValue(key, out var v) ? v : null;
+    }
 
     private Dictionary<string, Dictionary<string, Dictionary<string, object?>>> Resolve()
     {

@@ -587,3 +587,31 @@
 - Проверено: свежая robocopy-копия → распаковка → Install.ps1 → `Cardlife.exe -revival-datadir Sandbox/Friend` →
   новый мир без ошибок входа → `Manager\CardLife.Manager.exe` из пакета видит мир и снимки. Копия удалена.
 - Имя `README.txt` вместо кириллического: Compress-Archive в PS 5.1 может исказить не-ASCII имена в zip.
+
+## 2026-12-07 — ROADMAP D1: текстуры картона в прототипе Godot
+- AssetRipper 2.0.0 (github.com/AssetRipper, релиз 2026-08-24), `AssetRipper_win_x64.zip`, SHA-256
+  `9a7ef0e7…1baf7` — совпал с `digest` релиза. `tools/Export-Assets.ps1`: `--headless --port`, POST `/LoadFolder`
+  и `/Export/UnityProject` (форма `Path`, ответ 302), готовность — по строкам лога «Finished processing assets» /
+  «Finished post-export». Экспорт копии игры: 13 412 ассетов, ~2 ГБ, ~70 с, в `extracted\assetripper` (вне git).
+- Материалы деталей — код игры: `CraftingUtility.SetRendererMaterial` ставит `{ cardData.faceMaterial,
+  cardData.edgeMaterial }`, `CardData.faceMaterial => Resources.Load<Material>(FaceMaterialName)`; индекс
+  материала по имени детали `_MatA/_TrimA` → 0, `_MatB` → 1… из ресурсов рецепта (`GetCardData`).
+  Отсюда ошибка B1 «Could not find renderer material» для `Pickaxe_Handle_MatB__drawn`: `_MatB` = индекс 1, а
+  ресурс у выданной кирки один — ошибка оригинала, безвредна (деталь остаётся с прежним материалом).
+- Default: `Materials/Card/M_AFlute_Face` (Standard: `_MainTex` T_Cardboard_Face_BC 1024², `_BumpMap` …_N,
+  `_MetallicGlossMap` …_M) и `M_AFlute_Edge` (свой шейдер; T_Cardboard_Edge_BC 1024×128 — гофра).
+  Из 170 материалов CardTypes.json 153 дают текстуру: 6 материалов руд (Carborundum, Mythril, Protonium) в
+  ресурсах игры нет, у 5 пустой `_MainTex`, у 6 кристаллов шейдер без `_MainTex`.
+- UV (`CraftingToolImporterThreadSafe`): торец `u = Σ длина · 0.125 / (2·полутолщина)`, `v` 0 у −h и 1 у +h;
+  лицевые грани `CreateUvsFromCraftedPart`: x·−1, поворот −uvAngleOffset, `minUv + (v − minVertex)·|ΔUv|/|ΔVertex|`.
+  Полутолщина в меше = `CardData.Thickness · 0.5` (`CraftingToolImporter.CreateMesh`).
+- Core: `UnityMaterials` (Resources-путь → .mat → guid → файл по .meta, кеш `guid-index.tsv`),
+  `CardTypes.Materials`. Исправлено: `GameDataSet.Get(type, "Default")` возвращал null (Default не входит в
+  Resolved), из-за чего `SaveEditor` брал лимит стопки 99 из запасного значения, а не из CharacterBaseStats
+  (совпадало случайно; с модом разошлось бы). Теперь Default — наложение записей Default по слоям.
+- Гипотеза: у части моделей (PC_FK) minVertex/maxVertex не сохранены (у игры масштаб UV был бы бесконечным);
+  прототип берёт рамку CardShape.UvBounds (совпадает с сохранённой у ~93% деталей). Проверить сравнением
+  со снимком персонажа в игре.
+- Проверено снимками: PC_FK — картон на гранях, гофра на торцах (`--debug-edges` подтвердил, что «узор» — торцы:
+  тип Craft_Creature_PC_FK_0 нет в CardTypes → Default 0.125, торцы широкие); Tool_Pickaxe — гофра вдоль кромки.
+  Нормали и металличность (_BumpMap, _MetallicGlossMap) пока не используются.

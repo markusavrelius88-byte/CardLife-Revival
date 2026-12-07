@@ -30,3 +30,5 @@ obj/
 /verify-clean/
 
 /dist/
+/tools/assetripper/
+/extracted/
