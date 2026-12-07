@@ -150,6 +150,15 @@ public class ModelTests
         var names = pc.Parts.Select(p => p.Name).ToHashSet();
         Assert.All(pc.Parts, p => Assert.True(p.Parent == "Root" || names.Contains(p.Parent), p.Name));
         Assert.Contains(pc.ChildrenOf("Head_Front__drawn"), p => p.Name.StartsWith("Hair_Front"));
+
+        // Эвристика поиска PNG: зеркальные руки/ноги и вставки волос находятся; у Torso_Back_L файла на диске нет.
+        var unresolved = pc.Parts.Where(p => p.FindOutlineFile() == null).Select(p => p.Name).ToList();
+        Assert.Equal(["Torso_Back_L__inset__SA_XY_Chest_Front"], unresolved);
+        Assert.EndsWith("Hair_R__inset__SA_Y_Hair_Front__MP_XY_Head_Front.png",
+            pc.Parts.Single(p => p.Name.StartsWith("Hair_R")).FindOutlineFile());
+        // Правило игры (IsInset: вторая секция по "__" равна "inset"): "Hair_R__inset_Hair_Front__…" — не вставка.
+        Assert.Equal(["Head_Back__inset__SA_XY", "Torso_Back_L__inset__SA_XY_Chest_Front"],
+            pc.Parts.Where(p => p.IsInset).Select(p => p.Name).Order());
     }
 }
 

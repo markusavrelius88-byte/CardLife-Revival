@@ -28,6 +28,12 @@ public sealed record ModelPart(
     public string[] NameTags => Name.Split("__").Skip(1).ToArray();
 
     /// <summary>
+    /// Вставка: вторая секция имени — "inset" (CraftingToolHierarchyParser.IsInset). Импорт ImportInsets: каждый внешний
+    /// контур PNG — отдельный кусок. У обычной детали (ImportPng) игра берёт один внешний контур.
+    /// </summary>
+    public bool IsInset => NameTags.FirstOrDefault() == "inset";
+
+    /// <summary>
     /// Файл контура: OutlineFullPath, а если его нет — PNG в той же папке, чьё имя совпадает без учёта "_"
     /// (в PC_FK: "Leg_R__mirror_Leg_L.png" в JSON, "Leg_R__mirror__Leg_L.png" на диске). Эвристика проекта,
     /// не поведение игры; null — файла нет (игра может брать готовый контур, см. NOTES.md).
@@ -39,7 +45,17 @@ public sealed record ModelPart(
         if (dir == null || !Directory.Exists(dir)) return null;
         static string Key(string s) => Path.GetFileNameWithoutExtension(s).Replace("_", "").ToLowerInvariant();
         string want = Key(OutlineFullPath);
-        return Directory.GetFiles(dir, "*.png").FirstOrDefault(f => Key(f) == want);
+        var files = Directory.GetFiles(dir, "*.png");
+        var exact = files.FirstOrDefault(f => Key(f) == want);
+        if (exact != null) return exact;
+        // PC_FK: "Hair_R__inset__SA_Y_Hair_Front__MP_XY.png" в JSON, "..._Head_Front.png" на диске — берём единственный
+        // файл с тем же началом «Имя__тип» (тоже эвристика проекта).
+        var sections = Path.GetFileNameWithoutExtension(OutlineFullPath).Split("__");
+        if (sections.Length < 2) return null;
+        string prefix = sections[0] + "__" + sections[1].Split('_')[0]; // "inset_Hair_Front" → тип "inset"
+        var byPrefix = files.Where(f => Path.GetFileName(f).StartsWith(prefix + "_", StringComparison.OrdinalIgnoreCase)
+                                        || Path.GetFileNameWithoutExtension(f).Equals(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+        return byPrefix.Count == 1 ? byPrefix[0] : null;
     }
 }
 

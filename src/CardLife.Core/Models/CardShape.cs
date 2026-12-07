@@ -111,14 +111,15 @@ public sealed class CardShape
     /// поворот на −uvAngleOffset градусов вокруг Z (CraftingToolImporterThreadSafe.CreateUvsFromCraftedPart).
     /// Вершины — точки внешних контуров (углы пикселей). <paramref name="mirrorX"/> = false — проверка гипотезы без зеркала.
     /// </summary>
-    public (Vec2 Min, Vec2 Max)? UvBounds(double pixelDensity, double uvAngleOffsetDeg, bool mirrorX = true)
+    public (Vec2 Min, Vec2 Max)? UvBounds(double pixelDensity, double uvAngleOffsetDeg, bool mirrorX = true, bool largestOuterOnly = false)
     {
         double t = -uvAngleOffsetDeg * Math.PI / 180, cos = Math.Cos(t), sin = Math.Sin(t);
         double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
         bool any = false;
-        foreach (var loop in TraceLoops())
+        var outers = TraceLoops().Where(l => SignedArea(l) >= 4).ToList(); // дыры и шум не меняют рамку
+        if (largestOuterOnly && outers.Count > 1) outers = [outers.MaxBy(l => SignedArea(l))!];
+        foreach (var loop in outers)
         {
-            if (SignedArea(loop) < 4) continue; // дыры и шум не меняют рамку
             foreach (var (px, py) in loop)
             {
                 var m = ToModel(px, py, pixelDensity);
