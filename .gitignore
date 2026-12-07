@@ -22,3 +22,8 @@ obj/
 *.bytes
 *.log
 /captures/
+
+# Godot (скачивается локально)
+/tools/godot/
+.godot/
+

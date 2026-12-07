@@ -328,3 +328,15 @@
   Мир с модом не запускал, чтобы не менять мир пользователя.
 - `TEMP_ArtDebugTools` в мире нет (проверка FindObjectOfType в снимке) — F1–F12 этого компонента не работают
   и с клавишами плагина не конфликтуют.
+
+## 2026-12-07 — Этап 4 (начало)
+- Решения пользователя: Core + прототип Godot; пакеты Microsoft.Data.Sqlite, xunit, K4os.Compression.LZ4 разрешены;
+  Godot 4.7.2 .NET скачан в tools\godot (SHA512 сверен с SHA512-SUMS.txt релиза), в .gitignore.
+- Создано решение CardLife.sln: src\CardLife.Core, src\CardLife.Tools, tests\CardLife.Core.Tests (пока пустые).
+- Формат GameData (Requests.Local.LoadGameDataRequest, Game.DataLoader.GeneralDataLoader): файл — словарь
+  ключ → {Type, Description?, Data}; разбор MiniJSON (запятые не обязательны). Слои: GameData, ServerGameData
+  (только сервер), моды по порядку. Для типа сначала накладываются все записи "Default" всех слоёв, затем
+  вхождения самой записи по слоям; наложение по полям (JsonUtility.FromJsonOverwrite), массивы целиком.
+- Модели: GameData\ExportedModels — 200 моделей, PNG-контуры + JSON (CraftedParts: name, parent, outlinePath,
+  texture, cardType, color, localPosition, localRotation, pixelDensity, verticesZOffset, minUv…).
+- LZ4: игра использует LZ4Sharp (firstpass); формат заголовка ещё не разобран (следующий шаг).
