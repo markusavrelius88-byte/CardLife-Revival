@@ -21,7 +21,8 @@ namespace CardLife.Revival
     internal static class Qol
     {
         private static readonly List<Canvas> Hidden = new List<Canvas>();
-        private static bool _hudHidden, _fps, _muted;
+        private static bool _hudHidden, _muted;
+        private static bool _fps => Plugin.ShowFps.Value; // из конфига: F7, окно и перезагрузка файла
         private static float _savedVolume = 1f, _nextScreenCheck, _fpsAccum, _fpsShown;
         private static int _fpsFrames;
         private static string _fpsText = "";
@@ -32,7 +33,7 @@ namespace CardLife.Revival
 
         public static void Init()
         {
-            _fps = Plugin.ShowFps.Value;
+
             // Проверка без клавиатуры (окно может быть не в фокусе): FPS, снимок, скрытие HUD, снимок, возврат.
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-revival-selftest-qol") >= 0) { _selfTestStep = 0; _selfTestAt = 30f; }
         }
@@ -42,11 +43,14 @@ namespace CardLife.Revival
             if (_selfTestStep < 0 || Time.realtimeSinceStartup < _selfTestAt) return;
             switch (_selfTestStep++)
             {
-                case 0: _fps = true; break;
+                case 0: Plugin.ShowFps.Value = true; break;
                 case 1: TakeScreenshot(); break;
                 case 2: ToggleHud(); break;
                 case 3: TakeScreenshot(); break;
-                case 4: ToggleHud(); Plugin.Log.LogInfo($"QoL selftest done: volume={AudioListener.volume} fullscreen={Screen.fullScreenMode}"); _selfTestStep = -1; break;
+                case 4: ToggleHud(); break;
+                case 5: WorldSettings.ShowForTest(true, 1); break;
+                case 6: TakeScreenshot(); break;
+                case 7: WorldSettings.ShowForTest(false, 0); Plugin.Log.LogInfo($"QoL selftest done: volume={AudioListener.volume} fullscreen={Screen.fullScreenMode}"); _selfTestStep = -1; break;
             }
             _selfTestAt = Time.realtimeSinceStartup + 2f;
         }
@@ -56,7 +60,7 @@ namespace CardLife.Revival
             SelfTest();
             if (Plugin.ScreenshotHotkey.Value.IsDown()) TakeScreenshot();
             if (Plugin.HideHudHotkey.Value.IsDown()) ToggleHud();
-            if (Plugin.FpsHotkey.Value.IsDown()) { _fps = !_fps; Plugin.ShowFps.Value = _fps; }
+            if (Plugin.FpsHotkey.Value.IsDown()) Plugin.ShowFps.Value = !Plugin.ShowFps.Value;
             if (_fps) CountFps();
             Mute();
             if (Time.realtimeSinceStartup >= _nextScreenCheck)

@@ -659,3 +659,22 @@
   и с FPS без интерфейса, лог без ошибок; мод RevivalWorld с `CraftSpeed=2` дал `CraftTime 0.5 → 0.25`,
   `StackSize=198` → `InventoryResourceCountCap 198`. Не проверено вживую: тишина при потере фокуса, Borderless, UiScale в мире
   после замены опроса на OnEnable, стопка 198 в самом мире.
+
+## 2026-12-08 — плагин 0.3.0: исправления по логам, окно настроек, перезагрузка конфига
+Чеклист доработки — `docs/MOD_CHECKLIST.md` (статусы, что ждёт проверки в мире).
+- Разбор `game\Logs\client.log`/`server.log`: `Cannot parse Age` и `SqliteSyntaxException: N values for N columns`
+  (`OfflineSavePlayerSpawnPointRequest`) прекратились 07.12 в 05:38 — с включением `InvariantCulture`.
+- `AIClientSpawningEngine.Remove(AIClientAgentNode)` → `RecycleGameObject` → `GameObject.SetActive` уничтоженного объекта
+  при `EnginesRoot.Dispose` (выход из мира): финализатор гасит только NRE (`CreatureRemoveFix`).
+- `GuiCraftingToolDrawingSpaceView.TryBuildShape`: `BuildShapeIgnoreHoles` вернул false и `importedPartShape == null`,
+  затем `importedPartShape.holes2D.Clear()` → NRE. Финализатор: NRE → `false` (`ShapeDrawFix`).
+- Прочность: `DurabilityGUIEngineClient.OnServerNotifyChange` — «no durabilityNode on client» 127 раз для 7 предметов.
+  Запись `DurabilityClientNode` создаёт только `DurabilityEngineClient.OnServerNotifyNewItem` (сообщение DurabilityNewItem;
+  вариант AllPlayers сервер не использует — `CreateDurabilityServerNode` всегда с `IsBroadCast: false`). Гипотеза: при входе
+  сообщение о вещах из базы приходит до подписки клиента. Исправление: если записи нет, создаём её из DurabilityUpdate
+  (те же поля) штатным `OnServerNotifyNewItem` (`DurabilitySyncFix`). Члены найдены рефлексией при запуске — ошибок нет;
+  в мире не проверено.
+- `ConfigWatcher`: FileSystemWatcher → `ConfigFile.Reload` в основном потоке через 0,5 с; свою запись не перечитываем.
+  Проверено: правка файла во время работы → «Config reloaded».
+- Окно F11: вкладки «Мир» и «Графика и удобства» (FOV, лимит кадров, HUD, тени, LOD, полный экран, FPS, тишина,
+  увеличение скриншота) — значения действуют сразу. Проверено снимком из `-revival-selftest-qol`.

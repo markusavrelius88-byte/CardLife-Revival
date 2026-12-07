@@ -17,7 +17,7 @@ namespace CardLife.Revival
     {
         public const string Guid = "cardlife.revival";
         public const string Name = "CardLife Revival";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -91,6 +91,8 @@ namespace CardLife.Revival
         internal static ConfigEntry<bool> DebugLog;
         internal static ConfigEntry<bool> IgnoreUnfocusedInput;
         internal static ConfigEntry<bool> CreatureRemoveFix;
+        internal static ConfigEntry<bool> ShapeDrawFix;
+        internal static ConfigEntry<bool> DurabilitySyncFix;
 
         private Harmony _harmony;
 
@@ -105,6 +107,7 @@ namespace CardLife.Revival
             // Ползунки окна настроек меняют значения каждый кадр: сохраняем файл только кнопкой.
             Config.SaveOnConfigSet = false;
             Config.Save();
+            ConfigWatcher.Init();
             Diagnostics.Init(IsServer);
             WorldSettings.Init();
             Qol.Init();
@@ -139,6 +142,7 @@ namespace CardLife.Revival
             {
                 Safe(TInput, 0); Safe(TGraphics, 1); Safe(TConsole, 2); Safe(TWorld, 3); Safe(TQol, 4);
             }
+            Safe(TConfig, 10);
             Safe(TBackups, 5);
             Safe(TDiag, 6);
         }
@@ -165,7 +169,7 @@ namespace CardLife.Revival
         // Делегаты один раз: группа методов в вызове создаёт новый объект каждый кадр (C# 7.3).
         private static readonly Action TInput = InputFocus.Tick, TGraphics = GraphicsTweaks.Tick, TConsole = DevConsole.Tick,
             TWorld = WorldSettings.Tick, TQol = Qol.Tick, TBackups = SaveBackups.Tick, TDiag = Diagnostics.Tick,
-            TConsoleLate = DevConsole.LateTick, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
+            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
         private static void Safe(Action tick, int slot)
         {
             try { tick(); }
@@ -286,8 +290,14 @@ namespace CardLife.Revival
                 "Не принимать клавиатуру и мышь, пока окно игры не активно (в оригинале Rewired читает их и после Alt+Tab; " +
                 "два клиента на одном ПК двигались вместе).");
             CreatureRemoveFix = Config.Bind("Fixes", "CreatureRemoveFix", true,
-                "Не падать в CreatureAudioEngine.Remove, если у существа нет записи в данных (KeyNotFoundException при выходе " +
-                "из мира и отключении гостя — ошибка оригинала, прерывала удаление сущностей Svelto).");
+                "Не падать в CreatureAudioEngine.Remove (нет данных существа) и AIClientSpawningEngine.Remove (объект уже уничтожен) — " +
+                "при выходе из мира и отключении гостя (ошибки оригинала прерывали удаление сущностей Svelto).");
+            ShapeDrawFix = Config.Bind("Fixes", "ShapeDrawFix", true,
+                "Не падать в инструменте рисования формы (крафт), если нарисованная фигура слишком мала (NRE в " +
+                "GuiCraftingToolDrawingSpaceView.TryBuildShape — ошибка оригинала).");
+            DurabilitySyncFix = Config.Bind("Fixes", "DurabilitySyncFix", true,
+                "Создавать запись прочности предмета на клиенте по обновлению с сервера, если сообщение о новом предмете " +
+                "потерялось (в оригинале полоса прочности таких инструментов не менялась, в логе «no durabilityNode on client»).");
             DebugLog = Config.Bind("Debug", "DebugLog", false,
                 "Писать BepInEx\\revival-<client|server>-<pid>.log без буферизации и раз в 5 с снимок персонажей.");
         }

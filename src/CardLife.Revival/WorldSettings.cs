@@ -35,7 +35,7 @@ namespace CardLife.Revival
         private const string Marker = "_generated_by_cardlife_revival.txt";
 
         private static bool _window;
-        private static Rect _rect = new Rect(60, 60, 460, 560);
+        private static Rect _rect = new Rect(60, 60, 480, 600);
         private static string _status = "";
 
         private struct Edit
@@ -112,10 +112,10 @@ namespace CardLife.Revival
                 if (Directory.Exists(modDir))
                 {
                     if (!File.Exists(Path.Combine(modDir, Marker)))
-                        return $"Mods\\{ModName} exists and was not created by the plugin: not touched";
+                        return $"Папка Mods\\{ModName} создана не плагином — не трогаю";
                     Directory.Delete(modDir, true);
                 }
-                if (byFile.Count == 0) return "all values are default, mod not created";
+                if (byFile.Count == 0) return "Все значения как в игре — мод не нужен";
 
                 Directory.CreateDirectory(modDir);
                 var summary = new StringBuilder();
@@ -141,16 +141,16 @@ namespace CardLife.Revival
                         });
                     }
                     File.WriteAllText(Path.Combine(modDir, kv.Key), text, new UTF8Encoding(false));
-                    summary.Append($"{kv.Key} ({count} values) ");
+                    summary.Append($"{kv.Key} ({count}) ");
                 }
                 File.WriteAllText(Path.Combine(modDir, Marker),
                     "Создано плагином CardLife Revival из [World] в BepInEx\\config\\cardlife.revival.cfg.\r\n" +
                     "Папка пересоздаётся при каждом запуске игры. Выберите мод RevivalWorld при создании или запуске мира.\r\n");
-                return $"Mods\\{ModName}: {summary}";
+                return $"Мод Mods\\{ModName} создан: {summary}";
             }
             catch (Exception e)
             {
-                return "failed: " + e.Message;
+                return "Ошибка: " + e.Message;
             }
         }
 
@@ -165,10 +165,25 @@ namespace CardLife.Revival
         public static void OnGUI()
         {
             if (!_window) return;
-            _rect = GUILayout.Window(0x52455657, _rect, DrawWindow, "CardLife Revival — настройки мира");
+            _rect = GUILayout.Window(0x52455657, _rect, DrawWindow, "CardLife Revival — настройки");
         }
 
+        private static int _tab;
+        internal static void ShowForTest(bool show, int tab) { _window = show; _tab = tab; }
+        private static readonly string[] Tabs = { "Мир", "Графика и удобства" };
+        private static readonly string[] FullscreenNames = { "Как в игре", "Окно без рамки", "Эксклюзивный" };
+
         private static void DrawWindow(int id)
+        {
+            _tab = GUILayout.Toolbar(_tab, Tabs);
+            if (_tab == 0) DrawWorldTab(); else DrawGraphicsTab();
+            GUILayout.Label($"Клавиши: {Plugin.WorldHotkey.Value} — это окно, {Plugin.ConsoleHotkey.Value} — консоль, " +
+                            $"{Plugin.BackupHotkey.Value} — снимок мира, {Plugin.ScreenshotHotkey.Value} — скриншот, " +
+                            $"{Plugin.HideHudHotkey.Value} — скрыть интерфейс, {Plugin.FpsHotkey.Value} — FPS.");
+            GUI.DragWindow();
+        }
+
+        private static void DrawWorldTab()
         {
             GUILayout.Label("Значения пишутся в мод Mods\\" + ModName + ". Выберите его в списке модов при " +
                             "создании или запуске мира. Уже запущенный мир подхватит изменения после перезапуска.");
@@ -185,17 +200,36 @@ namespace CardLife.Revival
             Plugin.StackSize.Value = stack < 99 ? 0 : stack;
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Сохранить и создать мод")) { Plugin.Instance.Config.Save(); _status = Generate(); }
+            if (GUILayout.Button("Сохранить и создать мод")) { ConfigWatcher.SaveOwn(); _status = Generate(); }
             if (GUILayout.Button("Сбросить")) { ResetAll(); }
             if (GUILayout.Button("Закрыть")) _window = false;
             GUILayout.EndHorizontal();
             GUILayout.Label(_status);
-            GUILayout.Label($"Клавиши плагина: {Plugin.WorldHotkey.Value} — это окно, {Plugin.ConsoleHotkey.Value} — консоль, " +
-                            $"{Plugin.BackupHotkey.Value} — снимок мира, {Plugin.ScreenshotHotkey.Value} — скриншот, " +
-                            $"{Plugin.HideHudHotkey.Value} — скрыть интерфейс, {Plugin.FpsHotkey.Value} — FPS.");
-            GUI.DragWindow();
         }
 
+        /// <summary>Эти значения действуют сразу (их читают Tick-и); «Сохранить» записывает конфиг.</summary>
+        private static void DrawGraphicsTab()
+        {
+            GUILayout.Label("Действует сразу. «Сохранить» — запомнить для следующих запусков.");
+            IntSlider("Поле зрения по горизонтали (0 = ползунок игры)", Plugin.FieldOfView, 0, 150);
+            if (Plugin.FieldOfView.Value > 0 && Plugin.FieldOfView.Value < 40) Plugin.FieldOfView.Value = 40;
+            IntSlider("Лимит кадров (0 = как в игре)", Plugin.FrameRateLimit, 0, 360);
+            FloatSlider("Масштаб HUD", Plugin.UiScale, 0.5f, 3f);
+            GUILayout.Label($"Дальность теней, м (0 = как в игре): {Plugin.ShadowDistance.Value:0}");
+            Plugin.ShadowDistance.Value = Mathf.Round(GUILayout.HorizontalSlider(Plugin.ShadowDistance.Value, 0f, 500f) / 10f) * 10f;
+            FloatSlider("LOD bias (0 = как в игре)", Plugin.LodBias, 0f, 5f);
+            GUILayout.Label("Полный экран:");
+            Plugin.FullscreenMode.Value = (FullscreenKind)GUILayout.Toolbar((int)Plugin.FullscreenMode.Value, FullscreenNames);
+            Plugin.ShowFps.Value = GUILayout.Toggle(Plugin.ShowFps.Value, " Счётчик кадров");
+            Plugin.MuteWhenUnfocused.Value = GUILayout.Toggle(Plugin.MuteWhenUnfocused.Value, " Тишина, когда окно не активно");
+            IntSlider("Увеличение скриншота", Plugin.ScreenshotSuperSize, 1, 4);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Сохранить")) { ConfigWatcher.SaveOwn(); _status = "Настройки сохранены"; }
+            if (GUILayout.Button("Закрыть")) _window = false;
+            GUILayout.EndHorizontal();
+            GUILayout.Label(_status);
+        }
         private static void ResetAll()
         {
             Plugin.DayLengthMinutes.Value = 0; Plugin.NightLengthMinutes.Value = 0;

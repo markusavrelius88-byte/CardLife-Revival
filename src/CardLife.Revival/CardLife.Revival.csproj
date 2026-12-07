@@ -13,7 +13,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>CardLife.Revival</AssemblyName>
     <RootNamespace>CardLife.Revival</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <!-- UNet HLAPI в Unity 2018 помечен устаревшим, но игра использует именно его -->
     <NoWarn>$(NoWarn);CS0618</NoWarn>
