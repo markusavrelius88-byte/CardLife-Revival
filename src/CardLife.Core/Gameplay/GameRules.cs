@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using CardLife.Core.Data;
 
 namespace CardLife.Core.Gameplay;
@@ -112,6 +112,12 @@ public sealed class GameRules
     public static List<(string Item, int Count)> Roll(IEnumerable<Drop> drops, Random rng) =>
         drops.Where(d => rng.NextDouble() <= d.Chance).Select(d => (d.Item, rng.Next(d.Min, d.Max + 1))).Where(x => x.Item2 > 0).ToList();
 
+    /// <summary>Модель постройки: Structure.CraftableResource → CraftableResource.Model (имя в ExportedModels).</summary>
+    public string? StructureModel(string itemKey) =>
+        Data.Get("Structure", itemKey) is { } s && Str(s, "CraftableResource") is { } cr && Data.Get("CraftableResource", cr) is { } c ? Str(c, "Model") : null;
+
+    public bool IsStructure(string itemKey) => Items.TryGetValue(itemKey, out var d) && d.Type == "Structure";
+
     public string NameOf(string itemKey) => Items.TryGetValue(itemKey, out var i) ? i.Name : itemKey;
 
     // ---- чтение полей ----
@@ -183,6 +189,9 @@ public sealed class SlotInventory
         Changed?.Invoke();
         return true;
     }
+
+    /// <summary>Поставить содержимое слота напрямую (загрузка сохранения).</summary>
+    public void SetSlot(int i, string item, int count) { _slots[i] = new Slot(item, count); Changed?.Invoke(); }
 
     public void Swap(int a, int b) { (_slots[a], _slots[b]) = (_slots[b], _slots[a]); Changed?.Invoke(); }
 
