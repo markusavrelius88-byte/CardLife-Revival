@@ -15,6 +15,8 @@
     <RootNamespace>CardLife.Revival</RootNamespace>
     <Version>0.1.0</Version>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <!-- UNet HLAPI в Unity 2018 помечен устаревшим, но игра использует именно его -->
+    <NoWarn>$(NoWarn);CS0618</NoWarn>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GamePath Condition="'$(GamePath)' == ''">$(MSBuildThisFileDirectory)..\..\game\</GamePath>
@@ -36,6 +38,8 @@
     <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(ManagedPath)Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(ManagedPath)UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedPath)UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.Networking"><HintPath>$(ManagedPath)UnityEngine.Networking.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UNETModule"><HintPath>$(ManagedPath)UnityEngine.UNETModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Svelto.Common"><HintPath>$(ManagedPath)Svelto.Common.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 

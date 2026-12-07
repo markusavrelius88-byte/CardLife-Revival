@@ -38,6 +38,16 @@ namespace CardLife.Revival
         internal static ConfigEntry<bool> DisableDeltaDna;
         internal static ConfigEntry<bool> DisableOfflineCcu;
 
+        // [LAN]
+        internal static ConfigEntry<bool> LanEnabled;
+        internal static ConfigEntry<int> LanMaxPlayers;
+        internal static ConfigEntry<int> LanPort;
+        internal static ConfigEntry<string> LanJoinHost;
+        internal static ConfigEntry<bool> LanRemoteWorldData;
+
+        // [Debug]
+        internal static ConfigEntry<bool> DebugLog;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -47,6 +57,7 @@ namespace CardLife.Revival
             Log.LogInfo($"{Name} {Version} loaded in {(IsServer ? "SERVER" : "CLIENT")} process");
 
             BindConfig();
+            Diagnostics.Init(IsServer);
 
             if (!IsServer)
                 DoorstopEnv.ClearForChildProcesses();
@@ -54,11 +65,24 @@ namespace CardLife.Revival
             if (InvariantCulture.Value)
                 CultureFix.Apply();
 
+            Lan.Init();
+
             _harmony = new Harmony(Guid);
             Patches.ApplyAll(_harmony);
 
-            if (!IsServer && ManageOfflineIdentity.Value)
+            // Профиль второго клиента живёт только в памяти: общий файл data принадлежит хосту.
+            if (!IsServer && ManageOfflineIdentity.Value && !Lan.HasProfile)
                 OfflineIdentity.Ensure();
+        }
+
+        private void Update()
+        {
+            if (Lan.Enabled)
+            {
+                if (IsServer) WorldDataProxy.TickServer();
+                else { LanClient.Tick(); WorldDataProxy.TickClient(); }
+            }
+            Diagnostics.Tick();
         }
 
         private void BindConfig()
@@ -85,6 +109,23 @@ namespace CardLife.Revival
                 "Отключить аналитику DeltaDNA.");
             DisableOfflineCcu = Config.Bind("Privacy", "DisableOfflineCcu", true,
                 "Не слать gameserver/offlineccu на мёртвый сервер лобби раз в минуту.");
+
+            LanEnabled = Config.Bind("LAN", "Enabled", true,
+                "Кооператив по локальной сети поверх офлайн-сервера (UNet). Выключено: строго один игрок, как в оригинале.");
+            LanMaxPlayers = Config.Bind("LAN", "MaxPlayers", 4,
+                "Хост: максимум одновременных подключений к серверу (1–32).");
+            LanPort = Config.Bind("LAN", "Port", 5055,
+                "UDP-порт сервера (оригинал: 5055). Должен совпадать у хоста и гостей.");
+            LanJoinHost = Config.Bind("LAN", "JoinHost", "",
+                "Гость: IP-адрес хоста (можно host:port). Пусто: играть на своём сервере (одиночная игра / хост). " +
+                "Аргумент командной строки -revival-join <host> важнее этого значения.");
+
+            LanRemoteWorldData = Config.Bind("LAN", "RemoteWorldData", true,
+                "Гость: изменённый ландшафт и постройки читать с сервера хоста по сети, а не из своей OffLineDB " +
+                "(нужно, когда хост на другой машине). Выключено: как в оригинале, из локальной базы.");
+
+            DebugLog = Config.Bind("Debug", "DebugLog", false,
+                "Писать BepInEx\\revival-<client|server>-<pid>.log без буферизации и раз в 5 с снимок персонажей.");
         }
     }
 }

@@ -151,3 +151,99 @@
   Онлайн-клиент получал те же данные по HTTP `inventoryclient/*`. Отсюда план: хост
   отдаёт `inventoryclient/*` из своей SQLite по HTTP (часть эмулятора A), присоединяющийся клиент
   использует онлайн-фабрику `ClientSavingRequestFactory` с InventoryUrl хоста.
+  → Решено иначе, без HTTP: прокси двух запросов поверх UNet (см. «Этап 2, часть C»).
+  Туман войны — гипотеза из ранних заметок: в клиентском коде его запросов нет (`OfflineWorldMapFogOfWar*`
+  лежат в `Requests.Offline.Server`), то есть его читает сервер.
+
+### 2026-12-07 — вылет у пользователя на 99 % загрузки
+- Отчёт Unity: `%TEMP%\CardLife\CardLife\Crashes\Crash_2026-12-07_024702933\error.log`, событие Windows 1000.
+  Access violation в ntdll внутри рабочего потока драйвера NVIDIA `nvwgf2umx.dll`
+  (в стеке есть `NVENCODEAPI_Thunk`). Главный поток в этот момент — в D3D11 (`OpenAdapter10`).
+  Управляемых кадров и BepInEx в стеке нет.
+- Последние строки клиента: `VF Initialisation complete...`, `QuestProgressInitBundle...`, то есть создание
+  буферов ландшафта Voxelfarm (MeshPool 575 МБ). Сервер отработал штатно и сохранил userlogin при отключении.
+- GPU: RTX 4060, драйвер 32.0.16.2147 (28.11.2026); в системе есть адаптер «Meta Virtual Monitor».
+- Повтор: 5 из 5 загрузок того же мира при том же разрешении (1424×714, оконный режим) без вылета.
+- Вывод: плавающий сбой драйвера, плагин ни при чём (гипотеза). Гипотеза о причине: захват NVENC
+  (NVIDIA Instant Replay или оверлей, Meta Quest Link) или многопоточный D3D11 в Unity 2018 с новым драйвером.
+  Проверка: если вылет повторится, сравнить запуск с `-force-d3d11-singlethreaded` и с отключённым оверлеем NVIDIA.
+
+## 2026-12-07 — Этап 2 (часть C: кооператив по LAN)
+
+### Как устроен офлайн-сервер (по коду)
+- Офлайн-транспорт — UNet HLAPI: `Multiplayer.NetworkImplementation.ServerConnectionUNet` /
+  `ClientConnectionUNet`, порт 5055, `HostTopology(…, 1)` (одно подключение), клиент подключается к
+  зашитому `localhost`. Игровые события — msgType 1000 `NetworkMessageUNet {eventCode, content}`,
+  content сериализован `BinaryFormatter`.
+- Игровая логика (ECS) многопользовательская: онлайн шла через Photon. Сервер хранит inventory,
+  quests, spawnpoints по `PublicID` (`Requests.Offline.Server.*`), так что несколько игроков в одной
+  OffLineDB предусмотрены схемой.
+- Связь игрок ↔ соединение: `IPlayerIdMap<int>` (connectionId → playerId, счётчик по возрастанию).
+  В офлайне `NetworkServerEventListenerUNet.OnMessageReceived` и `NetworkEventDispatcherServerUNet`
+  считают, что игрок один (playerId 0 / соединение 1).
+- Персонаж: сервер `PlayerConnectedCallbackUNet.OnSpawnPlayer` → `NetworkServer.Spawn` префаба
+  `PC_offline`; на клиенте `RemoteCharacterInstantiationUNet.Awake` →
+  `RemoteObjectInstantiatedFactory.RegisterPhontonObjectInstantiated(go, isLocal, photonId)` →
+  `CharacterOwnerAssignmentEngine` → `CharacterFactory.CreateCharacterEntity` (локальному — камера).
+- В префабе `PC_offline` стоит `Game.Character.ComponentImplementors.OwnerLocalComponentImplementor`:
+  `isLocalPlayer => true`, `photonId => 1` зашиты; тег объекта — `LocalPlayer`.
+- Проверка игрока: `OfflineValidatePlayerRequestServer` — личность из файла `data` хоста; сервер сверяет
+  моды и хэш GameData (`SerializedUserInfo`), офлайн-токен = "0" и не проверяется.
+- Офлайн-клиент сам читает из своей OffLineDB только два запроса (`Requests.Offline.Client`):
+  `OfflineLoadTerrainInBoundingBoxRequest` (изменённые ячейки ландшафта) и
+  `OfflineLoadStructuresInCellRequest` (постройки). Онлайн-аналоги — HTTP
+  (`Requests.ClientSaving.LoadTerrainInBoundingBoxRequest` / `LoadStructuresInCellRequest`).
+  В офлайне gameId всегда 1 (`HostGameGuiEngine`: `createGameResponse.GameId = 1L`).
+- `SQLiteAsync` выполняет запросы в своём потоке, а колбэки вызывает в корутине `ProcessResults` на
+  главном потоке.
+
+### Что сделано (плагин, файлы в src/CardLife.Revival)
+- `Lan.cs` — настройки `[LAN]`: Enabled, MaxPlayers, Port, JoinHost, RemoteWorldData; аргументы
+  `-revival-join <host[:port]>`, `-revival-profile <имя>` (второй клиент на той же машине со своей
+  личностью; GUID — MD5 от имени, файл `data` не пишется).
+- `LanServer.cs` — сервер: `Listen` на всех интерфейсах с MaxPlayers; сообщения → playerId по
+  connectionId; рассылка всем и адресно; спавн персонажа для своего соединения
+  (`AddPlayerForConnection`); при отключении — `DestroyPlayersForConnection` (как autoCleanUp в
+  Photon); OwnerMap (msgType 1100: «me=<conn>;<netId>=<conn>…») каждому клиенту; гость с чужим GUID
+  проходит проверку со своей личностью (имя — из токена `revival-name:<имя>`).
+- `LanClient.cs` — клиент: адрес хоста; в режиме присоединения не запускать свой сервер; регистрация
+  персонажа по OwnerMap («свой/чужой» и владелец), чужой — только после готовности ландшафта.
+- `CharacterOwnership.cs` — постфиксы геттеров `OwnerLocalComponentImplementor.isLocalPlayer/photonId`:
+  реальные значения для каждого объекта; чужому персонажу снимается тег `LocalPlayer`.
+  **Это была причина «оба в воздухе над рваным ландшафтом»**: у гостя персонаж хоста тоже считался
+  локальным (зашитые true/1) — две локальные сущности, камера и позиция путались, а на сервере оба
+  персонажа доставались игроку 0 (и позиция гостя записалась хосту).
+- `TerrainGuard.cs` — запросы к voxelfarm.dll до `TerrainModelClient.Initialise` роняли гостя
+  (`cell_ray_test`, `does_player_intersect_terrain`): блокируем RayTest до готовности ландшафта.
+- `WorldDataProxy.cs` — данные мира для гостя с другой машины. Два клиентских запроса уходят хосту по
+  тому же UNet-соединению: 1101 (StringMessage, только числа: границы, диапазон изменений / cellId),
+  1102 (ответ частями по 16 КБ, не больше 8 частей за кадр). Сервер выполняет тот же SELECT своим
+  `SQLiteAsync` (перехват конструктора с `/OffLineDB_`), строки разбирает оригинальный
+  `OnComplete(IDataReader)`. SQL от клиента не принимается. Включается для любого гостя (`-revival-join`).
+- `Diagnostics.cs` — `[Debug] DebugLog`: `BepInEx\revival-<client|server>-<pid>.log` без буферизации и
+  раз в 5 с снимок персонажей (позиция, netId, local, тег). По умолчанию выключено.
+- `DoorstopEnv.cs` — клиент очищает `DOORSTOP_*`, чтобы дочерний CardlifeGameServer загрузил BepInEx.
+
+### Проверено (два клиента на одной машине, гость — `-revival-join 127.0.0.1 -revival-profile Guest`)
+- Гость подключается, сервер принимает его как отдельного игрока («Guest», свой PublicID).
+- Оба стоят на земле, у каждого своя камера, свой инвентарь и квесты; каждый видит персонажа другого.
+- Движение синхронизируется: позиция гостя у хоста меняется вместе с его движением (снимки DebugLog).
+- Выход гостя: его персонаж исчезает у хоста, сервер обрабатывает отключение.
+- Повторный вход: сервер присылает сохранённую точку гостя; песок, собранный гостем, остался в его
+  инвентаре; в `spawnpoints` и `quests` отдельные строки по PublicID хоста и гостя.
+- Прокси мира: 130 запросов на вход (около 80 ландшафт, 50 постройки), ошибок нет; после того как
+  хост и гость копали, на сервере 7 изменённых ячеек, и все 7 пришли гостю через прокси при
+  повторном входе.
+
+### Ограничения и риски
+- Проверено только на одной машине (127.0.0.1). Две машины по LAN не проверены: нужно открыть UDP 5055
+  в брандмауэре Windows на хосте (CardlifeGameServer.exe) — делает пользователь.
+- Не проверено напрямую, что гость видит раскопки хоста **в реальном времени**: при тесте на одной
+  машине Rewired принимает клавиатуру и мышь и в фоновом окне, и оба персонажа копали одновременно.
+  Живые изменения идут игровыми событиями через уже пропатченную рассылку — гипотеза, что работают.
+  Проверка: два компьютера или ручной тест.
+- Моды и GameData у гостя должны совпадать с хостом (проверка оригинального сервера).
+- Прокси отдаёт мир любому подключившемуся к порту — для домашней сети приемлемо.
+- Однократное «Send Error: WrongConnection» в логе сервера при выходе гостя — отправка уже закрытому
+  соединению, безвредно.
+- На ru-RU в логе сервера остаются ошибки durability, они были и без LAN (проверено с Enabled=false).

@@ -43,9 +43,25 @@ namespace CardLife.Revival
                 if (m == null) Plugin.Log.LogError("ReportOfflineCCUEngine.CCUReporter not found");
                 else h.Patch(m, postfix: new HarmonyMethod(typeof(Patches), nameof(EmptyEnumeratorPostfix)));
             }
+
+            if (Lan.Enabled)
+            {
+                LanClient.ApplyShared(h);
+                if (Plugin.IsServer) LanServer.Apply(h);
+                else LanClient.Apply(h);
+            }
         }
 
         private static void Prefix(Harmony h, string typeName, string method, string prefixName)
+            => Prefix(h, typeName, method, typeof(Patches), prefixName);
+
+        internal static void Prefix(Harmony h, string typeName, string method, Type patchType, string patchName)
+            => PatchByName(h, typeName, method, patchType, patchName, postfix: false);
+
+        internal static void Postfix(Harmony h, string typeName, string method, Type patchType, string patchName)
+            => PatchByName(h, typeName, method, patchType, patchName, postfix: true);
+
+        private static void PatchByName(Harmony h, string typeName, string method, Type patchType, string patchName, bool postfix)
         {
             var type = AccessTools.TypeByName(typeName);
             var target = type == null ? null : AccessTools.Method(type, method);
@@ -54,7 +70,17 @@ namespace CardLife.Revival
                 Plugin.Log.LogError($"Patch target not found: {typeName}.{method}");
                 return;
             }
-            Patch(h, target, prefixName);
+            try
+            {
+                var hm = new HarmonyMethod(patchType, patchName);
+                if (postfix) h.Patch(target, postfix: hm);
+                else h.Patch(target, prefix: hm);
+                Plugin.Log.LogDebug($"Patched {typeName}.{method} with {patchType.Name}.{patchName}");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Failed to patch {typeName}.{method}: {e}");
+            }
         }
 
         private static void Patch(Harmony h, MethodBase target, string prefixName)
