@@ -17,7 +17,7 @@ namespace CardLife.Revival
     {
         public const string Guid = "cardlife.revival";
         public const string Name = "CardLife Revival";
-        public const string Version = "0.4.0";
+        public const string Version = "0.5.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -86,6 +86,7 @@ namespace CardLife.Revival
         internal static ConfigEntry<bool> Reflections;
         internal static ConfigEntry<GraphicsEnhance.ColorPreset> Color;
         internal static ConfigEntry<float> BloomIntensity;
+        internal static ConfigEntry<float> NightBrightness;
 
         internal static ConfigEntry<bool> ZoomEnabled;
         internal static ConfigEntry<KeyboardShortcut> ZoomHotkey;
@@ -153,6 +154,7 @@ namespace CardLife.Revival
             // Профиль второго клиента живёт только в памяти: общий файл data принадлежит хосту.
             if (!IsServer && ManageOfflineIdentity.Value && !Lan.HasProfile)
                 OfflineIdentity.Ensure();
+            if (!IsServer) AutoTest.Init();
         }
 
         private void Update()
@@ -308,6 +310,7 @@ namespace CardLife.Revival
             Color = Config.Bind("Enhanced", "ColorPreset", GraphicsEnhance.ColorPreset.Game,
                 "Цветокоррекция поверх игры: Game, Vivid (сочнее), Warm (теплее), Cinematic (контраст и тонмаппинг ACES).");
             BloomIntensity = Config.Bind("Enhanced", "BloomIntensity", 1f, "Множитель свечения (bloom), 0–3.");
+            NightBrightness = Config.Bind("Enhanced", "NightBrightness", 0f, "Ночью светлее на столько ступеней экспозиции (0–2, 0 = как в игре). Плавно включается с закатом и выключается с рассветом.");
 
             HudEnabled = Config.Bind("HUD", "Enabled", true, "Информационная панель в правом верхнем углу (только в мире, скрывается при открытых окнах).");
             HudHotkey = Config.Bind("HUD", "Hotkey", new KeyboardShortcut(UnityEngine.KeyCode.F6), "Показать/скрыть панель.");

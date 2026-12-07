@@ -231,6 +231,7 @@ namespace CardLife.Revival
             Plugin.Reflections.Value = GUILayout.Toggle(Plugin.Reflections.Value, " Отражения (SSR)");
             FloatSlider("Дальность прорисовки объектов", Plugin.DrawDistanceScale, 0.5f, 4f);
             FloatSlider("Свечение (bloom)", Plugin.BloomIntensity, 0f, 3f);
+            FloatSlider("Яркость ночи, EV (0 = как в игре)", Plugin.NightBrightness, 0f, 2f);
             GUI.enabled = true;
             IntSlider("Поле зрения по горизонтали (0 = ползунок игры)", Plugin.FieldOfView, 0, 150);
             if (Plugin.FieldOfView.Value > 0 && Plugin.FieldOfView.Value < 40) Plugin.FieldOfView.Value = 40;

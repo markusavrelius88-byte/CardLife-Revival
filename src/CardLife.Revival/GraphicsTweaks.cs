@@ -39,10 +39,11 @@ namespace CardLife.Revival
         /// </summary>
         private static float _zoomBaseFov;
         private static Camera _zoomCam;
+        public static float ForceZoom = -1f; // автотест: 0..1 — держать приближение без клавиши
         public static void LateTick()
         {
             if (!Plugin.ZoomEnabled.Value) return;
-            bool held = Plugin.ZoomHotkey.Value.IsPressed() && !Cursor.visible;
+            bool held = ForceZoom > 0f || (Plugin.ZoomHotkey.Value.IsPressed() && !Cursor.visible);
             if (held && _zoom <= 0f)
             {
                 _zoomCam = _camera != null ? _camera : Camera.main; // поиск по тегу — только в момент нажатия

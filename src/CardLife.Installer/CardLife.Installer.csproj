@@ -1,0 +1,42 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>CardLife-Revival-Setup</AssemblyName>
+    <RootNamespace>CardLife.Installer</RootNamespace>
+    <Version>0.5.0</Version>
+    <Product>CardLife Revival</Product>
+    <Description>CardLife Revival setup</Description>
+    <Company>CardLife Revival (unofficial, not affiliated with Freejam)</Company>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RepoRoot>$(MSBuildThisFileDirectory)..\..\</RepoRoot>
+    <PluginDll Condition="'$(PluginDll)' == ''">$(RepoRoot)src\CardLife.Revival\bin\Release\CardLife.Revival.dll</PluginDll>
+    <BepInExZip Condition="'$(BepInExZip)' == ''">$(RepoRoot)tools\bin\bepinex-5.4.23.6\BepInEx_win_x64_5.4.23.6.zip</BepInExZip>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(BepInExZip)" LogicalName="payload/BepInEx.zip" />
+    <EmbeddedResource Include="$(PluginDll)" LogicalName="payload/CardLife.Revival.dll" />
+    <EmbeddedResource Include="$(RepoRoot)src\GameFiles\Log4NetClient.config" LogicalName="payload/Log4NetClient.config" />
+    <EmbeddedResource Include="$(RepoRoot)src\GameFiles\Log4NetServer.config" LogicalName="payload/Log4NetServer.config" />
+  </ItemGroup>
+
+  <Target Name="CheckPayload" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(PluginDll)')" Text="Нет $(PluginDll): сначала соберите плагин (tools\New-Setup.ps1 делает всё по порядку)." />
+    <Error Condition="!Exists('$(BepInExZip)')" Text="Нет $(BepInExZip): tools\New-Setup.ps1 скачает BepInEx и проверит SHA-256." />
+  </Target>
+
+</Project>

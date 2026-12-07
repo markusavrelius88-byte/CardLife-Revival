@@ -74,13 +74,16 @@ namespace CardLife.Revival
 
         // ---------------- снимок ----------------
 
-        private static void TakeScreenshot()
+        public static void ToggleHudPublic() => ToggleHud();
+        private static void TakeScreenshot() => TakeScreenshot("CardLife");
+
+        public static void TakeScreenshot(string prefix)
         {
             try
             {
                 string dir = Path.Combine(Paths.GameRootPath, "Screenshots");
                 Directory.CreateDirectory(dir);
-                string path = Path.Combine(dir, $"CardLife_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png");
+                string path = Path.Combine(dir, $"{prefix}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.png");
                 int super = Mathf.Clamp(Plugin.ScreenshotSuperSize.Value, 1, 4);
                 ScreenCapture.CaptureScreenshot(path, super); // файл пишется в конце кадра
                 Plugin.Log.LogInfo($"Screenshot: {path} (x{super})");

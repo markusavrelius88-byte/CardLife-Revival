@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using Game.Env.VFX;
 using HarmonyLib;
@@ -28,6 +28,7 @@ namespace CardLife.Revival
         private static GUIStyle _style;
         private static readonly StringBuilder Sb = new StringBuilder(256);
         private static string _text = "";
+        public static string CurrentText => _text;
         private static float _nextText;
 
         public static void Apply(Harmony h)
@@ -121,7 +122,7 @@ namespace CardLife.Revival
         public static void OnGUI()
         {
             if (!Plugin.HudEnabled.Value || _text.Length == 0 || Event.current.type != EventType.Repaint) return;
-            if (Cursor.visible) return; // открыт инвентарь, меню или консоль
+            if (Cursor.visible && !AutoTest.Active) return; // открыт инвентарь, меню или консоль
             if (_style == null)
                 _style = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight, richText = false };
             float scale = Mathf.Clamp(Plugin.UiScale.Value, 0.75f, 2f) * Screen.height / 1080f;

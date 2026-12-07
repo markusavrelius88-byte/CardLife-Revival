@@ -695,3 +695,28 @@
   (`LocalHealthVisualizationEngine` HEALTH_TEXT_FORMAT, `StaminaBarEngine.displayedText`).
 - Приближение: LateUpdate, `fieldOfView` камеры персонажа, возврат к углу до приближения.
 - Не проверено в мире: панель HUD, приближение, эффекты [Enhanced] на ландшафте.
+
+## 2026-12-08 — 0.5.0: автотест в мире, установщик, яркость ночи
+- `AutoTest` (`-revival-autotest <сценарий>`): сценарий по строкам, нажимает кнопки UI по тексту
+  (`Button.onClick.Invoke`), ждёт мир, делает снимки, меняет конфиг, пишет `BepInEx\autotest.log`.
+  Кнопки на экране смены сцены сначала падают с NRE: `click` повторяет до 5 раз через 2 с.
+  Точное совпадение текста приоритетнее частичного (`СОЗДАТЬ` ≠ `СОЗДАТЬ/ ОДИНОЧНАЯ ИГРА`).
+  Сценарии: `tools\autotest\new-world.txt`, `world-graphics.txt`.
+- **Проверено в мире (песочница `Sandbox/autotest`):** создание персонажа и мира, «Продолжить» (повторный вход в тот же мир),
+  панель HUD (`День, до ночи 8:56 | X -561 Y 31 Z 800 С 0° | Сытость 100`, часы), приближение (снимок), скрытие HUD,
+  [Enhanced] вкл/выкл, SMAA↔TAA, пресеты цвета, дальность ×3 — всё применяется к 1 камере, исключений нет.
+  Cinematic в мире заметно теплее и контрастнее, разница вкл/выкл видна по теням (AO).
+- `[Enhanced] NightBrightness` (0–2 EV): ночью плавно (~8 с/EV) добавляет `ColorGrading.postExposure`;
+  день/ночь — `SkyDomeTextures_Controler.IsDay`. По умолчанию 0. Ночью в мире не проверено.
+- **Установщик** `src\CardLife.Installer` → `CardLife-Revival-Setup.exe` (WinForms, net472 — .NET Framework есть в Windows 10/11,
+  отдельный рантайм не нужен). Ищет игру: реестр Steam (`SteamPath`/`InstallPath`) → `steamapps\libraryfolders.vdf` →
+  `appmanifest_920690.acf` (`installdir`). Вшиты: BepInEx 5.4.23.6 (SHA-256 сверяется при сборке), плагин, 2 конфига log4net.
+  Ставит BepInEx только если его нет (и запоминает это в `revival-install.txt`), сохраняет `*.config.orig`, ярлык на рабочем
+  столе → `Cardlife.exe` напрямую. Удаление: плагин, ярлык, конфиги из `.orig`, `Mods\RevivalWorld` (по файлу-маркеру),
+  BepInEx — только если ставил он и в `plugins` больше ничего нет. Тихий режим: `/install|/uninstall /path <папка> /log <файл>`.
+  **Проверено на свежей robocopy-копии оригинала** (`verify-clean`): установка → игра дошла до мира (новый персонаж,
+  HUD работает) → удаление → все файлы оригинала на месте, хэши `Log4Net*.config`, `ServerConfig.json`,
+  `Assembly-CSharp.dll` совпадают; лишние только созданные самой игрой логи, `Screenshots`, `Sandbox`.
+- Запуск через Steam (кнопка «Играть»): гипотеза — Steam может запускать `launcher.exe` (EAC), который требует сервис EAC.
+  Проверить: запустить из Steam после установки и посмотреть `BepInEx\LogOutput.log`. Поэтому установщик делает ярлык на
+  `Cardlife.exe`; `steam_appid.txt` в папке игры есть, Steam должен быть открыт.

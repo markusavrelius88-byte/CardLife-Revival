@@ -1,0 +1,18 @@
+﻿# Новый мир в песочнице: меню → Создать/одиночная → Играть → персонаж → мир. Запуск:
+# Cardlife.exe -revival-datadir Sandbox/autotest -revival-autotest ..\tools\autotest\new-world.txt
+waitfor ОДИНОЧНАЯ
+click ОДИНОЧНАЯ
+waitfor ИГРАТЬ
+wait 3
+click ИГРАТЬ
+waitfor СОЗДАТЬ
+wait 3
+click СОЗДАТЬ
+wait 10
+dump
+shot after_create
+waitworld
+wait 15
+shot world
+hud
+quit

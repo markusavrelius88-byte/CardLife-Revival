@@ -1,0 +1,42 @@
+﻿# Проверка графики и QoL в мире. Запуск: Cardlife.exe -revival-datadir Sandbox/autotest -revival-autotest ..\tools\autotest\world-graphics.txt
+# Нужен уже созданный мир в песочнице (сценарий new-world.txt).
+waitfor ПРОДОЛЖИТЬ
+wait 3
+click ПРОДОЛЖИТЬ
+waitworld
+wait 25
+set Enhanced.Enabled false
+wait 3
+shot g1_off
+set Enhanced.Enabled true
+wait 3
+shot g2_smaa
+set Enhanced.Antialiasing TAA
+wait 3
+shot g3_taa
+set Enhanced.Antialiasing SMAA
+set Enhanced.ColorPreset Vivid
+wait 2
+shot g4_vivid
+set Enhanced.ColorPreset Cinematic
+wait 2
+shot g5_cinematic
+set Enhanced.ColorPreset Game
+set Enhanced.DrawDistanceScale 3
+wait 4
+shot g6_draw3
+set Enhanced.DrawDistanceScale 1.5
+zoom 1
+wait 2
+shot q1_zoom
+zoom 0
+wait 2
+shot q2_unzoom
+hidehud
+wait 1
+shot q3_nohud
+hidehud
+set HUD.Clock true
+wait 1
+hud
+quit

@@ -62,8 +62,24 @@ namespace CardLife.Revival
         private static void UpdateSettingsPrefix() { Layers.Clear(); _gameGraphicsSaved = false; }
         private static void UpdateSettingsPostfix() => _dirty = true;
 
+        // Ночная яркость: плавная добавка экспозиции, пока SkyDomeTextures_Controler.IsDay == false.
+        private static readonly List<KeyValuePair<ColorGrading, float>> Exposures = new List<KeyValuePair<ColorGrading, float>>();
+        private static float _nightExp;
+
+        private static float _nightGoal;
+        private static void TickNight()
+        {
+            if (Time.frameCount % 15 == 0)
+                _nightGoal = Plugin.NightBrightness.Value > 0f && !Game.Env.VFX.SkyDomeTextures_Controler.IsDay && GameObject.FindWithTag("LocalPlayer") != null
+                    ? Mathf.Clamp(Plugin.NightBrightness.Value, 0f, 2f) : 0f;
+            if (Mathf.Approximately(_nightGoal, _nightExp)) return;
+            _nightExp = Mathf.MoveTowards(_nightExp, _nightGoal, Time.unscaledDeltaTime / 8f); // ~8 с на 1 EV
+            foreach (var kv in Exposures) if (kv.Key != null) kv.Key.postExposure.Override(kv.Value + _nightExp);
+        }
+
         public static void Tick()
         {
+            TickNight();
             if (Time.realtimeSinceStartup >= _nextScan) { _nextScan = Time.realtimeSinceStartup + 3f; ScanNewLayers(); }
             if (!_dirty) return;
             _dirty = false;
@@ -200,7 +216,9 @@ namespace CardLife.Revival
                     if (g.Grading == GradingMode.HighDefinitionRange) tone = Tonemapper.ACES; // тонмаппинг только в HDR-режиме
                     break;
             }
-            cg.saturation.Override(sat); cg.contrast.Override(con); cg.temperature.Override(temp); cg.postExposure.Override(exp);
+            cg.saturation.Override(sat); cg.contrast.Override(con); cg.temperature.Override(temp); cg.postExposure.Override(exp + _nightExp);
+            Exposures.RemoveAll(kv => kv.Key == null || kv.Key == cg);
+            Exposures.Add(new KeyValuePair<ColorGrading, float>(cg, exp));
             cg.tonemapper.Override(tone);
         }
 
