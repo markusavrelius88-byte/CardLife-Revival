@@ -1,0 +1,24 @@
+# Код и ассеты Freejam не попадают в репозиторий (CLAUDE.md, правило 3)
+/game/
+/decompiled/
+*.dll
+*.exe
+*.assets
+*.resS
+
+# Сторонние инструменты (ставятся локально, не коммитятся)
+/tools/ilspy/
+/tools/bin/
+
+# Сборка .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Сохранения, логи, дампы трафика
+*.db
+*.sqlite
+*.bytes
+*.log
+/captures/
