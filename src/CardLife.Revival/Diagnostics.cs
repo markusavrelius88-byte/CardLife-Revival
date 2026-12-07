@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -120,7 +120,7 @@ namespace CardLife.Revival
             var cam = Camera.main;
             sb.Append(cam != null ? $" camera={cam.transform.position} fov={cam.fieldOfView:F1}" : " camera=none");
             foreach (var c in Camera.allCameras) sb.Append($" [{c.name} fov={c.fieldOfView:F1} depth={c.depth}]");
-            sb.Append($" fps={1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f):F0} target={Application.targetFrameRate} shadows={QualitySettings.shadowDistance:F0}");
+            sb.Append($" fps={1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f):F0} target={Application.targetFrameRate} shadows={QualitySettings.shadowDistance:F0} lodBias={QualitySettings.lodBias:F2}");
             foreach (var id in UnityEngine.Object.FindObjectsOfType<NetworkIdentity>())
             {
                 if (!id.gameObject.name.StartsWith("PC_offline")) continue;
@@ -129,6 +129,21 @@ namespace CardLife.Revival
             var artTools = HarmonyLib.AccessTools.TypeByName("TEMP_ArtDebugTools");
             if (artTools != null && UnityEngine.Object.FindObjectOfType(artTools) != null) sb.Append(" TEMP_ArtDebugTools=present");
             Plugin.Log.LogInfo(sb.ToString());
+            DumpCanvases();
+        }
+
+        private static readonly System.Collections.Generic.HashSet<int> SeenScalers = new System.Collections.Generic.HashSet<int>();
+        /// <summary>Каждый новый CanvasScaler — одной строкой (для задачи UiScale).</summary>
+        private static void DumpCanvases()
+        {
+            foreach (var s in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.CanvasScaler>())
+            {
+                if (!SeenScalers.Add(s.GetInstanceID())) continue;
+                var c = s.GetComponent<Canvas>();
+                var rt = s.transform as RectTransform;
+                Plugin.Log.LogInfo($"Canvas '{s.gameObject.name}' mode={s.uiScaleMode} ref={s.referenceResolution} match={s.screenMatchMode}/{s.matchWidthOrHeight:F2} " +
+                                   $"factor={s.scaleFactor:F2} render={c?.renderMode} canvasScale={c?.scaleFactor:F2} size={rt?.rect.size} active={s.isActiveAndEnabled} screen={Screen.width}x{Screen.height}");
+            }
         }
     }
 }

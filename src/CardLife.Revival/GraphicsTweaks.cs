@@ -150,11 +150,15 @@ namespace CardLife.Revival
         /// </summary>
         private static void ScaleUi()
         {
-            float scale = Mathf.Clamp(Plugin.UiScale.Value, 0.5f, 3f);
-            if (Math.Abs(scale - 1f) < 0.001f && UiOriginalRef.Count == 0 && UiOriginalFactor.Count == 0) return;
+            float requested = Mathf.Clamp(Plugin.UiScale.Value, 0.5f, 3f);
+            if (Math.Abs(requested - 1f) < 0.001f && UiOriginalRef.Count == 0 && UiOriginalFactor.Count == 0) return;
             foreach (var scaler in UnityEngine.Object.FindObjectsOfType<CanvasScaler>())
             {
                 int id = scaler.GetInstanceID();
+                // Все холсты игры — виртуальный экран 5120×2880 (ScaleWithScreenSize, Shrink). Увеличение уменьшает
+                // этот экран: полноэкранные окна (меню, инвентарь, Esc) перестают помещаться и наезжают друг на друга.
+                // Поэтому > 1 — только для HUD (элементы у краёв), остальное масштабируется лишь вниз.
+                float scale = IsHudCanvas(scaler.gameObject.name) ? requested : Mathf.Min(requested, 1f);
                 if (scaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
                 {
                     if (!UiOriginalRef.TryGetValue(id, out var orig)) UiOriginalRef[id] = orig = scaler.referenceResolution;
@@ -168,6 +172,20 @@ namespace CardLife.Revival
                     if (Math.Abs(scaler.scaleFactor - target) > 0.0001f) scaler.scaleFactor = target;
                 }
             }
+        }
+
+        /// <summary>Холсты HUD (имена префабов из дампа Diagnostics в мире, 1.0.62.02).</summary>
+        private static readonly string[] HudCanvases =
+        {
+            "CanvasHotBar", "CanvasHealthBar", "CanvasStaminaBar", "CanvasHunger", "CanvasCompass", "CanvasQuestHUD",
+            "CanvasToolIndicator", "CanvasToolFeedback", "CanvasCrosshair", "CanvasDamageIndicators", "CanvasMessageBoard",
+            "CanvasPrompt", "ChatCanvas",
+        };
+
+        private static bool IsHudCanvas(string name)
+        {
+            if (name.EndsWith("(Clone)", StringComparison.Ordinal)) name = name.Substring(0, name.Length - 7);
+            return Array.IndexOf(HudCanvases, name) >= 0;
         }
     }
 }

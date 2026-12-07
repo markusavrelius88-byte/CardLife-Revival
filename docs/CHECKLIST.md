@@ -38,8 +38,8 @@ Cardlife.exe -revival-datadir Sandbox/Guest -revival-join <IP хоста, нап
 | 3.1 | `[Graphics] FovFromSettings` | Параметры → Поле зрения 110 → в мир | Шире обзор (в оригинале ползунок не действовал) | ✅ |
 | 3.2 | `[Graphics] FieldOfView` | Задать 100 | Фиксированный угол, ползунок игнорируется | ✅ |
 | 3.3 | `[Graphics] FrameRateLimit` | 75 | ~75 FPS, vSync выключен | ✅ |
-| 3.4 | `[Graphics] UiScale` | 1.25 | Интерфейс крупнее; **эксперимент**: меню может наезжать | ⚠ известная проблема |
-| 3.5 | `[Graphics] ShadowDistance`, `LodBias` | 150 / 2.0 | Тени и детали дальше | ➖ визуально |
+| 3.4 | `[Graphics] UiScale` | 1.5 | HUD крупнее; меню, инвентарь, Esc — как в оригинале, без наезжания | ✅ (снимки 960×540) |
+| 3.5 | `[Graphics] ShadowDistance`, `LodBias` | 300 / 4.0 | Тени и детали дальше | ✅ применяются (лог: 50→300, 1→4; на снимке тени на дальних склонах) |
 | 3.6 | `[Saves]` автоснимки | Играть > `BackupIntervalMinutes` | `%LocalLow%\CardLife\CardLife\Backups\OffLineDB_<id>\*-start/auto/exit.db` | ✅ |
 | 3.7 | `[Saves] BackupHotkey` | F9 в мире | Снимок `*-manual.db`, строка в `LogOutput.log` | ✅ |
 | 3.8 | `[Console]` | F10 в мире | Панель разработчиков, вкладка Options | ✅ |

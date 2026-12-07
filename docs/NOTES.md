@@ -546,3 +546,15 @@
   HungerRate=0 (мод RevivalWorld, LossPer* = 0): 100 всё время (≈5.5 мин, часть — ходьба). Контроль HungerRate=1:
   100 первые ≈3 мин (запас переваривания, MaxHungerDigestionPoints 50 — гипотеза), затем 59 → 56 к 6-й минуте.
 - Конфиг возвращён (DebugLog=false, UserFlags=0, HungerRate=1), песочницы и сгенерированный мод удалены.
+
+## 2026-12-07 — ROADMAP A3, B2
+- A3: Diagnostics пишет `QualitySettings.shadowDistance` и `lodBias`. По умолчанию в мире 50 / 1.00; с
+  `ShadowDistance = 300`, `LodBias = 4` — 300 / 4.00 в той же точке камеры (−561, 31.9, 799.6). На снимке тени
+  деревьев появились на дальних склонах; время суток между снимками разное, сравнение глазом приблизительное.
+- B2, причина наезжания: дамп всех `CanvasScaler` (Diagnostics, DebugLog) — у игры почти все холсты
+  `ScaleWithScreenSize`, ref 5120×2880, `Shrink` (+ `CanvasCrosshair` ConstantPixelSize, `Trigger` ConstantPhysicalSize;
+  `DevTools.Gui.CanvasScalerSetter` переключает Shrink/Expand на 21:9). Каждый холст — полный экран. UiScale > 1
+  уменьшал виртуальный экран, и полноэкранные окна (главное меню, инвентарь, Esc) переставали помещаться.
+- Решение (`GraphicsTweaks.ScaleUi`): > 1 — только холсты HUD по именам префабов (CanvasHotBar, HealthBar, StaminaBar,
+  Hunger, Compass, QuestHUD, ToolIndicator, ToolFeedback, Crosshair, DamageIndicators, MessageBoard, Prompt, ChatCanvas);
+  остальные — `min(UiScale, 1)`. Проверено при 1.5: HUD крупнее, меню/инвентарь/Esc как в оригинале, без наложений.
