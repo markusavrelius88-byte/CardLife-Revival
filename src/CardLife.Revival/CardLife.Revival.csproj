@@ -13,7 +13,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>CardLife.Revival</AssemblyName>
     <RootNamespace>CardLife.Revival</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <!-- UNet HLAPI в Unity 2018 помечен устаревшим, но игра использует именно его -->
     <NoWarn>$(NoWarn);CS0618</NoWarn>
@@ -42,6 +42,9 @@
     <Reference Include="UnityEngine.UNETModule"><HintPath>$(ManagedPath)UnityEngine.UNETModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(ManagedPath)UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UIModule"><HintPath>$(ManagedPath)UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(ManagedPath)UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ScreenCaptureModule"><HintPath>$(ManagedPath)UnityEngine.ScreenCaptureModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedPath)UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedPath)UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Mono.Data.Sqlite"><HintPath>$(ManagedPath)Mono.Data.Sqlite.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Rewired_Core"><HintPath>$(ManagedPath)Rewired_Core.dll</HintPath><Private>false</Private></Reference>

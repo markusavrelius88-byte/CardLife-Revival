@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Game.DataLoader;
 using HarmonyLib;
@@ -24,7 +24,8 @@ namespace CardLife.Revival
         private static float _origNormal = 60f, _origAim = 50f;
         private static Camera _camera;
         private static int _lastW, _lastH, _lastFovPref = int.MinValue;
-        private static float _nextUiScan;
+        private static bool _uiRescan = true;
+        private static int _nextFovCheck;
         private static readonly Dictionary<int, Vector2> UiOriginalRef = new Dictionary<int, Vector2>();
         private static readonly Dictionary<int, float> UiOriginalFactor = new Dictionary<int, float>();
 
@@ -33,6 +34,9 @@ namespace CardLife.Revival
         public static void Apply(Harmony h)
         {
             if (Plugin.IsServer) return;
+            // Масштаб UI: новому холсту — при включении; всем — при смене настройки (раньше поиск всех раз в секунду).
+            h.Patch(AccessTools.Method(typeof(CanvasScaler), "OnEnable"), postfix: new HarmonyMethod(typeof(GraphicsTweaks), nameof(ScalerEnabledPostfix)));
+            Plugin.UiScale.SettingChanged += (s, e) => _uiRescan = true;
             h.Patch(AccessTools.Method(typeof(CameraStatsData), nameof(CameraStatsData.PostInjectionProcessing), new[] { typeof(DataImplementor) }),
                 postfix: new HarmonyMethod(typeof(GraphicsTweaks), nameof(StatsPostfix)));
 
@@ -102,9 +106,10 @@ namespace CardLife.Revival
             {
                 // В мире: MainCamera (мир, depth 0) и ForegroundCamera (руки, depth 1) — по снимкам DebugLog.
                 // Камеру рук не трогаем (отдельный угол для оружия — обычное решение).
-                var main = Camera.main;
+                // Camera.main в Unity 2018 — поиск по тегу: не чаще раза в 30 кадров.
+                var main = Time.frameCount % 30 == 0 ? Camera.main : null;
                 if (main != null && main.name == "MainCamera" && Math.Abs(main.fieldOfView - _origNormal) < 0.5f
-                    && Time.frameCount % 30 == 0 && GameObject.FindWithTag("LocalPlayer") != null)
+                    && GameObject.FindWithTag("LocalPlayer") != null)
                 {
                     _camera = main;
                     Plugin.Log.LogInfo($"FOV: using main camera {main.name}");
@@ -112,8 +117,9 @@ namespace CardLife.Revival
                 }
             }
 
-            if (FovActive && _camera != null)
+            if (FovActive && _camera != null && Time.frameCount >= _nextFovCheck)
             {
+                _nextFovCheck = Time.frameCount + 10; // PlayerPrefs и размер окна — 6 раз в секунду достаточно
                 int pref = Plugin.FieldOfView.Value > 0 ? Plugin.FieldOfView.Value : PlayerPrefs.GetInt("FOV", 90);
                 if (Screen.width != _lastW || Screen.height != _lastH || pref != _lastFovPref)
                 {
@@ -136,11 +142,17 @@ namespace CardLife.Revival
             float lod = Plugin.LodBias.Value;
             if (lod > 0f && Math.Abs(QualitySettings.lodBias - lod) > 0.001f) QualitySettings.lodBias = lod;
 
-            if (Time.realtimeSinceStartup >= _nextUiScan)
+            if (_uiRescan)
             {
-                _nextUiScan = Time.realtimeSinceStartup + 1f;
+                _uiRescan = false;
                 ScaleUi();
             }
+        }
+
+        private static void ScalerEnabledPostfix(CanvasScaler __instance)
+        {
+            try { ScaleOne(__instance, Mathf.Clamp(Plugin.UiScale.Value, 0.5f, 3f)); }
+            catch (Exception e) { Plugin.Log.LogWarning("UiScale: " + e.Message); }
         }
 
         /// <summary>
@@ -152,7 +164,12 @@ namespace CardLife.Revival
         {
             float requested = Mathf.Clamp(Plugin.UiScale.Value, 0.5f, 3f);
             if (Math.Abs(requested - 1f) < 0.001f && UiOriginalRef.Count == 0 && UiOriginalFactor.Count == 0) return;
-            foreach (var scaler in UnityEngine.Object.FindObjectsOfType<CanvasScaler>())
+            foreach (var scaler in UnityEngine.Object.FindObjectsOfType<CanvasScaler>()) ScaleOne(scaler, requested);
+        }
+
+        private static void ScaleOne(CanvasScaler scaler, float requested)
+        {
+            if (Math.Abs(requested - 1f) < 0.001f && UiOriginalRef.Count == 0 && UiOriginalFactor.Count == 0) return;
             {
                 int id = scaler.GetInstanceID();
                 // Все холсты игры — виртуальный экран 5120×2880 (ScaleWithScreenSize, Shrink). Увеличение уменьшает

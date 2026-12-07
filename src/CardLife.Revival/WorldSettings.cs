@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -35,7 +35,7 @@ namespace CardLife.Revival
         private const string Marker = "_generated_by_cardlife_revival.txt";
 
         private static bool _window;
-        private static Rect _rect = new Rect(60, 60, 460, 420);
+        private static Rect _rect = new Rect(60, 60, 460, 560);
         private static string _status = "";
 
         private struct Edit
@@ -44,6 +44,7 @@ namespace CardLife.Revival
             public Regex Field;
             public Func<double> Factor;  // множитель
             public Func<double> Absolute; // абсолютное значение (секунды) или NaN
+            public bool Float;            // поле float в коде: писать дробным, даже если в JSON целое
         }
 
         private static IEnumerable<Edit> Edits()
@@ -55,7 +56,25 @@ namespace CardLife.Revival
             yield return Mul("CreatureStats.json", "Health", () => Plugin.CreatureHealth.Value);
             yield return Mul("WeaponStats.json", "MinDamage|MaxDamage", () => Plugin.PlayerDamage.Value);
             yield return Mul("ToolStats.json", "BaseTime", () => Plugin.GatherSpeed.Value > 0 ? 1.0 / Plugin.GatherSpeed.Value : 1.0);
+            // RecipeData.CraftTime / EnchantingRecipeData.CraftTime (float): ContinuousServerCraftingEngine и
+            // ServerEnchantingEngine ждут ровно столько секунд.
+            foreach (var f in RecipeFiles)
+            {
+                var e = Mul(f, "CraftTime", () => Plugin.CraftSpeed.Value > 0 ? 1.0 / Plugin.CraftSpeed.Value : 1.0);
+                e.Float = true;
+                yield return e;
+            }
+            // CharacterBaseStatsData.InventoryResourceCountCap (ushort): предел стопки на сервере
+            // (InventoryMergeValidationServerEngine, ServerStorageEngine) и в клиенте.
+            yield return Abs("CharacterBaseStats.json", "InventoryResourceCountCap",
+                () => Plugin.StackSize.Value <= 0 ? 0 : Math.Min(9999, Math.Max(99, Plugin.StackSize.Value)));
         }
+
+        private static readonly string[] RecipeFiles =
+        {
+            "AccessoriesRecipes.json", "ArmorRecipes.json", "CraftingMatRecipes.json", "EnchantingRecipes.json", "ProjectileRecipes.json",
+            "StructureDecorationRecipes.json", "StructureRecipes.json", "ToolRecipes.json", "WeaponRecipes.json",
+        };
 
         private static Edit Mul(string file, string field, Func<double> f) =>
             new Edit { File = file, Field = FieldRegex(field), Factor = f, Absolute = () => double.NaN };
@@ -114,7 +133,7 @@ namespace CardLife.Revival
                             double value = double.Parse(original, CultureInfo.InvariantCulture);
                             double abs = e.Absolute();
                             double result = double.IsNaN(abs) ? value * e.Factor() : abs;
-                            bool isInt = original.IndexOf('.') < 0 && original.IndexOfAny(new[] { 'e', 'E' }) < 0;
+                            bool isInt = !e.Float && original.IndexOf('.') < 0 && original.IndexOfAny(new[] { 'e', 'E' }) < 0;
                             string formatted = isInt
                                 ? Math.Max(value > 0 ? 1 : 0, (long)Math.Round(result)).ToString(CultureInfo.InvariantCulture)
                                 : result.ToString("0.0#####", CultureInfo.InvariantCulture);
@@ -160,6 +179,10 @@ namespace CardLife.Revival
             FloatSlider("Здоровье существ", Plugin.CreatureHealth, 0.1f, 5f);
             FloatSlider("Урон оружия игрока", Plugin.PlayerDamage, 0.1f, 5f);
             FloatSlider("Скорость добычи", Plugin.GatherSpeed, 0.25f, 5f);
+            FloatSlider("Скорость крафта", Plugin.CraftSpeed, 0.25f, 10f);
+            GUILayout.Label($"Размер стопки (0 = как в игре: 99): {Plugin.StackSize.Value}");
+            int stack = Mathf.RoundToInt(GUILayout.HorizontalSlider(Plugin.StackSize.Value, 0, 999) / 9f) * 9;
+            Plugin.StackSize.Value = stack < 99 ? 0 : stack;
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Сохранить и создать мод")) { Plugin.Instance.Config.Save(); _status = Generate(); }
@@ -167,6 +190,9 @@ namespace CardLife.Revival
             if (GUILayout.Button("Закрыть")) _window = false;
             GUILayout.EndHorizontal();
             GUILayout.Label(_status);
+            GUILayout.Label($"Клавиши плагина: {Plugin.WorldHotkey.Value} — это окно, {Plugin.ConsoleHotkey.Value} — консоль, " +
+                            $"{Plugin.BackupHotkey.Value} — снимок мира, {Plugin.ScreenshotHotkey.Value} — скриншот, " +
+                            $"{Plugin.HideHudHotkey.Value} — скрыть интерфейс, {Plugin.FpsHotkey.Value} — FPS.");
             GUI.DragWindow();
         }
 
@@ -174,7 +200,7 @@ namespace CardLife.Revival
         {
             Plugin.DayLengthMinutes.Value = 0; Plugin.NightLengthMinutes.Value = 0;
             Plugin.HungerRate.Value = 1f; Plugin.CreatureDamage.Value = 1f; Plugin.CreatureHealth.Value = 1f;
-            Plugin.PlayerDamage.Value = 1f; Plugin.GatherSpeed.Value = 1f;
+            Plugin.PlayerDamage.Value = 1f; Plugin.GatherSpeed.Value = 1f; Plugin.CraftSpeed.Value = 1f; Plugin.StackSize.Value = 0;
         }
 
         private static void IntSlider(string label, BepInEx.Configuration.ConfigEntry<int> entry, int min, int max)

@@ -636,3 +636,26 @@
   соединение до отправки) — отчёт хосту при каждом изменении инвентаря.
 - Проверка на одном ПК: хост + 2 клиента по 127.0.0.1 (позднее подключение получает правки, вещи гостя
   восстанавливаются), `--selftest`, `--combat-test`, тесты Core (40).
+
+## 2026-12-08 — плагин 0.2.0: оптимизация и новые QoL
+Решение: точная копия игры на Godot не делается (это воссоздание чужой игры); оригинал играбелен с плагином,
+дальше развиваем плагин. Godot-клиент остаётся отдельным прототипом.
+- Оптимизация. `Plugin.Update`: каждая функция в своём try/catch (`Safe`), ошибка одной не останавливает остальные,
+  в лог — один раз. `GraphicsTweaks`: масштаб UI — постфикс `CanvasScaler.OnEnable` + пересчёт по `UiScale.SettingChanged`
+  вместо `FindObjectsOfType<CanvasScaler>` раз в секунду; `Camera.main` (поиск по тегу) — раз в 30 кадров;
+  `PlayerPrefs.GetInt("FOV")` и размер окна — раз в 10 кадров вместо каждого кадра.
+- `[World] CraftSpeed`: `CraftTime` во всех `*Recipes.json` и `EnchantingRecipes.json`. Проверено по коду: сервер ждёт
+  `recipe.CraftTime` (`GameServer.Crafting.ContinuousServerCraftingEngine`, `ServerEnchantingEngine`); поле float
+  (`RecipeData`, `EnchantingRecipeData`) — пишем дробным.
+- `[World] StackSize`: `CharacterBaseStats.InventoryResourceCountCap` (ushort). Предел стопки проверяет сервер
+  (`InventoryMergeValidationServerEngine`, `ServerStorageEngine`, `CollectQuestRewardValidationEngine`) и клиент
+  (`InventoryResourceCheckFreeSpaceEngine`, `SelectedCraftingRecipeEngine`). Меньше 99 не разрешаем: сохранённые
+  стопки больше предела — неизвестное поведение (гипотеза: потеря излишка).
+- `Qol.cs`: F12 скриншот (`ScreenCapture`), F8 скрыть/вернуть все корневые Canvas (как `HideUI` в
+  `DevTools.ConsoleInterface`, но обратимо; панель SRDebugger не трогаем), F7 FPS, `MuteWhenUnfocused`
+  (`AudioListener.volume`), `[Graphics] FullscreenMode` — игра переключает экран через `Screen.SetResolution(w,h,bool)`
+  (`GraphicsMenuApplyOnChangeEngine`, `ResolutionCheck`), мы меняем `Screen.fullScreenMode`, только когда игра полноэкранная.
+- Проверка: копия игры, `-revival-selftest-qol` (окно не в фокусе — клавиши Windows не доставляет): два снимка — с FPS
+  и с FPS без интерфейса, лог без ошибок; мод RevivalWorld с `CraftSpeed=2` дал `CraftTime 0.5 → 0.25`,
+  `StackSize=198` → `InventoryResourceCountCap 198`. Не проверено вживую: тишина при потере фокуса, Borderless, UiScale в мире
+  после замены опроса на OnEnable, стопка 198 в самом мире.

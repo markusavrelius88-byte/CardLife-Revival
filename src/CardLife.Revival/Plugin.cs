@@ -17,7 +17,7 @@ namespace CardLife.Revival
     {
         public const string Guid = "cardlife.revival";
         public const string Name = "CardLife Revival";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -71,6 +71,18 @@ namespace CardLife.Revival
         internal static ConfigEntry<float> PlayerDamage;
         internal static ConfigEntry<float> GatherSpeed;
 
+        internal static ConfigEntry<FullscreenKind> FullscreenMode;
+        internal static ConfigEntry<float> CraftSpeed;
+        internal static ConfigEntry<int> StackSize;
+
+        // [QoL]
+        internal static ConfigEntry<KeyboardShortcut> ScreenshotHotkey;
+        internal static ConfigEntry<int> ScreenshotSuperSize;
+        internal static ConfigEntry<KeyboardShortcut> HideHudHotkey;
+        internal static ConfigEntry<bool> ShowFps;
+        internal static ConfigEntry<KeyboardShortcut> FpsHotkey;
+        internal static ConfigEntry<bool> MuteWhenUnfocused;
+
         // [Console]
         internal static ConfigEntry<bool> ConsoleEnabled;
         internal static ConfigEntry<KeyboardShortcut> ConsoleHotkey;
@@ -95,6 +107,7 @@ namespace CardLife.Revival
             Config.Save();
             Diagnostics.Init(IsServer);
             WorldSettings.Init();
+            Qol.Init();
 
             if (!IsServer)
                 DoorstopEnv.ClearForChildProcesses();
@@ -122,21 +135,46 @@ namespace CardLife.Revival
                 if (IsServer) WorldDataProxy.TickServer();
                 else { LanClient.Tick(); WorldDataProxy.TickClient(); }
             }
-            if (!IsServer) { InputFocus.Tick(); GraphicsTweaks.Tick(); DevConsole.Tick(); WorldSettings.Tick(); }
-            SaveBackups.Tick();
-            Diagnostics.Tick();
+            if (!IsServer)
+            {
+                Safe(TInput, 0); Safe(TGraphics, 1); Safe(TConsole, 2); Safe(TWorld, 3); Safe(TQol, 4);
+            }
+            Safe(TBackups, 5);
+            Safe(TDiag, 6);
         }
 
         private void LateUpdate()
         {
-            if (!IsServer) DevConsole.LateTick();
+            if (!IsServer) Safe(TConsoleLate, 7);
         }
 
         private void OnApplicationQuit() => SaveBackups.OnQuit();
 
         private void OnGUI()
         {
-            if (!IsServer) WorldSettings.OnGUI();
+            if (IsServer) return;
+            Safe(GWorld, 8);
+            Safe(GQol, 9);
+        }
+
+        /// <summary>
+        /// Исключение одной функции не должно останавливать остальные каждый кадр (раньше всё шло одним
+        /// методом Update). Ошибка пишется в лог один раз на функцию, функция продолжает вызываться.
+        /// </summary>
+        private static readonly bool[] Failed = new bool[16];
+        // Делегаты один раз: группа методов в вызове создаёт новый объект каждый кадр (C# 7.3).
+        private static readonly Action TInput = InputFocus.Tick, TGraphics = GraphicsTweaks.Tick, TConsole = DevConsole.Tick,
+            TWorld = WorldSettings.Tick, TQol = Qol.Tick, TBackups = SaveBackups.Tick, TDiag = Diagnostics.Tick,
+            TConsoleLate = DevConsole.LateTick, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
+        private static void Safe(Action tick, int slot)
+        {
+            try { tick(); }
+            catch (Exception e)
+            {
+                if (Failed[slot]) return;
+                Failed[slot] = true;
+                Log.LogError($"{tick.Method.DeclaringType?.Name}.{tick.Method.Name} failed (further errors suppressed): {e}");
+            }
         }
 
         private void BindConfig()
@@ -216,6 +254,26 @@ namespace CardLife.Revival
             CreatureHealth = Config.Bind("World", "CreatureHealth", 1f, "Множитель здоровья существ.");
             PlayerDamage = Config.Bind("World", "PlayerDamage", 1f, "Множитель урона оружия игрока.");
             GatherSpeed = Config.Bind("World", "GatherSpeed", 1f, "Множитель скорости добычи инструментами.");
+
+            FullscreenMode = Config.Bind("Graphics", "FullscreenMode", FullscreenKind.Default,
+                "Режим полного экрана: Default — как в игре; Borderless — окно без рамки на весь экран (быстрый Alt+Tab, " +
+                "удобно для двух клиентов); Exclusive — эксклюзивный. Оконный режим, выбранный в игре, не меняется.");
+            CraftSpeed = Config.Bind("World", "CraftSpeed", 1f,
+                "Множитель скорости крафта на станках и улучшения (CraftTime в *Recipes.json и EnchantingRecipes.json).");
+            StackSize = Config.Bind("World", "StackSize", 0,
+                "Размер стопки ресурсов в единицах (InventoryResourceCountCap). 0 = как в игре (99); допустимо 99–9999. " +
+                "Меньше 99 не разрешено: предметы сверх предела в сохранённых стопках могли бы потеряться.");
+
+            ScreenshotHotkey = Config.Bind("QoL", "ScreenshotHotkey", new KeyboardShortcut(UnityEngine.KeyCode.F12),
+                "Снимок экрана в папку Screenshots в корне игры.");
+            ScreenshotSuperSize = Config.Bind("QoL", "ScreenshotSuperSize", 1,
+                "Увеличение разрешения снимка (1–4). 2 = вдвое больше экрана.");
+            HideHudHotkey = Config.Bind("QoL", "HideHudHotkey", new KeyboardShortcut(UnityEngine.KeyCode.F8),
+                "Скрыть весь интерфейс (для скриншотов); повторное нажатие возвращает. Пока интерфейс скрыт, меню тоже не видно.");
+            ShowFps = Config.Bind("QoL", "ShowFps", false, "Показывать счётчик кадров в правом верхнем углу.");
+            FpsHotkey = Config.Bind("QoL", "FpsHotkey", new KeyboardShortcut(UnityEngine.KeyCode.F7), "Клавиша счётчика кадров.");
+            MuteWhenUnfocused = Config.Bind("QoL", "MuteWhenUnfocused", true,
+                "Выключать звук, пока окно игры не активно (громкость возвращается при возврате в игру).");
 
             ConsoleEnabled = Config.Bind("Console", "Enabled", true,
                 "Открывать отладочную панель разработчиков (SRDebugger) по клавише. Вкладка Options: режим бога, " +
