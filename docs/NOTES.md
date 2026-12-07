@@ -460,3 +460,28 @@
   месте, счётчик 4. Тест на копии реального сохранения (выдача, счётчик, удаление, отказ при 60 слотах). Тесты 21/21.
 - Ещё один вылет драйвера при создании мира (ntdll 0xc0000005), повтор прошёл.
 - Не проверено: выдача гостю (`--player`) в игре, предметы в слоты экипировки (редактор их не трогает).
+
+## 2026-12-07 — Этап 4: картон с толщиной в прототипе Godot
+- Импорт детали в игре (`Game.Crafting.CraftingToolImporter`, `CraftingToolImporterThreadSafe`):
+  - PNG двух видов: 1106 масок (угол чёрный; синий (0,0,255) — опора, FindPivot) и 46 «старого формата»
+    (угол alpha 254; TryConvertTexture: alpha 254/пурпурный — снаружи, зелёный (0,255,0) — опора); ещё 11 PNG —
+    billboard-картинки растений. Опора — центр рамки пикселей-меток, от нижнего края; без меток — центр картинки.
+  - Контур: OpenCV findContours(RETR_TREE, CHAIN_APPROX_SIMPLE) + approxPolyDP(1.5, closed); несколько внешних
+    контуров → "More than one outline found!", берётся первый.
+  - Координаты (ConvertCvPixelToVector2): x = −(px − pivotX)/pixelDensity, y = (H − py − pivotY)/pixelDensity —
+    **ось X зеркальна**, прототип раньше рисовал детали отражёнными.
+  - Толщина: CardTypes.json, тип "Card", поле Thickness по cardType детали (нет ключа → Default 0.125);
+    грани на ±Thickness/2, затем z += verticesZOffset.
+  - minVertex/maxVertex — рамка вершин в пространстве UV: x *= −1, поворот на −uvAngleOffset° (AngleAxis)
+    (CreateUvsFromCraftedPart).
+- Core: `Models\CardShape.cs` (маска и опора по правилам игры, трассировка контуров по краям пикселей, Дуглас — Пекер
+  1.5 px, перевод координат, рамка в UV-пространстве), `CardTypes.Thickness`; ModelPart.MinVertex/MaxVertex/UvAngleOffset.
+- Клиент: деталь — ArrayMesh: лицевая и задняя грани (прямоугольник с вырезом по маске) + боковые стенки по
+  контурам (внешний и дыры). Режим `--verify`.
+- Сверка с игрой по всем 1716 деталям с рамкой: медиана 0.8 px, 90% — 1.3 px, ≤3 px у 92.7%. Без зеркала по X —
+  90% = 55 px: знак X подтверждён. Выбросы (TreeOak_A/Branch_E 512 px, Age01HeavyHead/Helmet_Front 216 px и др.,
+  ~7%) — гипотеза: несколько внешних контуров (игра берёт первый) или PNG изменён после экспорта; проверить по
+  числу контуров у этих деталей.
+- Снимки PC_FK, Bear_Static, TreeOak_A, Tool_Pickaxe — объём читается; тесты Core 28/28.
+- Не сделано: текстуры (ассеты Unity — нужен AssetRipper), вставки (ImportInsets), отражённые детали (__mirror),
+  LOD, анимации.

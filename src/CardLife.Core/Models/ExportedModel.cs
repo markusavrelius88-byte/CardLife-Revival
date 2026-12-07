@@ -18,6 +18,12 @@ public sealed record ModelPart(
     string Name, string Parent, string OutlinePath, string OutlineFullPath, string Texture, string CardType,
     Rgba Color, Vec3 LocalPosition, Vec3 LocalRotation, double PixelDensity, double VerticesZOffset, Vec2 MinUv, Vec2 MaxUv)
 {
+    /// <summary>Рамка контура детали в её координатах, как её сохранила игра (CraftedPartData.minVertex/maxVertex).</summary>
+    public Vec2 MinVertex { get; init; }
+    public Vec2 MaxVertex { get; init; }
+    /// <summary>Поворот UV в градусах (CraftedPartData.uvAngleOffset, Quaternion.AngleAxis).</summary>
+    public double UvAngleOffset { get; init; }
+
     /// <summary>Части имени после базового: ["drawn"], ["disc","MA_X","SA_Y"] и т.п.</summary>
     public string[] NameTags => Name.Split("__").Skip(1).ToArray();
 
@@ -62,7 +68,8 @@ public sealed record ExportedModel(string Name, string Type, string FilePath, Li
                 Str(p, "name"), Str(p, "parent"), outline, ResolveOutline(gameDataDir, outline),
                 Str(p, "texture"), Str(p, "cardType"), Color(p, "color"),
                 V3(p, "localPosition"), V3(p, "localRotation"), Num(p, "pixelDensity"), Num(p, "verticesZOffset"),
-                V2(p, "minUv"), V2(p, "maxUv")));
+                V2(p, "minUv"), V2(p, "maxUv"))
+            { MinVertex = V2(p, "minVertex"), MaxVertex = V2(p, "maxVertex"), UvAngleOffset = Num(p, "uvAngleOffset") });
         }
         return new ExportedModel(rec.Key, rec.Type, rec.FileName, parts, Num(rec.Data, "outlineEditToleranceFactor"));
     }

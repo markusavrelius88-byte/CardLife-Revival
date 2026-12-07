@@ -156,7 +156,9 @@ dotnet run --project src\CardLife.Tools -- inventory                         # �
 dotnet build src\CardLife.Client
 tools\godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe --path src\CardLife.Client
 ```
-Стрелки ← → переключают модели, мышь вращает, колесо приближает. Детали показаны плоскими карточками.
+Стрелки ← → переключают модели, мышь вращает, колесо приближает. Детали — картон с толщиной из
+`CardTypes.json`, форма и точка опоры — по правилам импорта игры; вместо текстур Unity — цвет картона.
+Сверка формы с данными игры по всем моделям: `... --headless --path src\CardLife.Client -- --verify`.
 Оценка полного порта — в [docs/STAGE4_PLAN.md](docs/STAGE4_PLAN.md).
 
 ## Известные проблемы
