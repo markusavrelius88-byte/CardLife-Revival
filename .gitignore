@@ -27,3 +27,4 @@ obj/
 /tools/godot/
 .godot/
 
+/verify-clean/

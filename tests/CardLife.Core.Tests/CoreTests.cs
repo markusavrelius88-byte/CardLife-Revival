@@ -164,6 +164,51 @@ public class SaveTests
         Assert.Equal(data, SaveDatabase.TryDecompress(packed));
     }
 
+    /// <summary>Таблицы и колонки реальной базы совпадают со схемой из docs/SAVE_FORMAT.md (выписана из кода игры).</summary>
+    [Fact]
+    public void RealSaveMatchesDocumentedSchema()
+    {
+        var db = SaveDatabase.FindOfflineDatabases().FirstOrDefault();
+        string? doc = null;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && doc == null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "docs", "SAVE_FORMAT.md"))) doc = Path.Combine(d.FullName, "docs", "SAVE_FORMAT.md");
+        if (db == null || doc == null) return;
+
+        var documented = new Dictionary<string, HashSet<string>>();
+        var text = File.ReadAllText(doc);
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                     text, @"CREATE TABLE IF NOT EXISTS [`""]?(\w+)[`""]?\s*\((.*?)\n\);", System.Text.RegularExpressions.RegexOptions.Singleline))
+        {
+            var cols = m.Groups[2].Value.Split('\n').Select(l => l.Trim())
+                .Where(l => l.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(l, @"^(PRIMARY\s+KEY|UNIQUE|CONSTRAINT|FOREIGN\s+KEY)\b\s*\(?", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                .Select(l => l.Split(' ', '\t')[0].Trim('`', '"')).ToHashSet();
+            documented[m.Groups[1].Value] = cols;
+        }
+        Assert.True(documented.Count >= 10, $"parsed {documented.Count} tables from SAVE_FORMAT.md");
+
+        string copy = Path.Combine(Path.GetTempPath(), "cl-save-" + Guid.NewGuid().ToString("N") + ".db");
+        File.Copy(db, copy);
+        try
+        {
+            using (var save = SaveDatabase.OpenReadOnly(copy))
+            {
+                var problems = new List<string>();
+                foreach (var table in save.Tables().Where(t => t != "sqlite_sequence"))
+                {
+                    if (!documented.TryGetValue(table, out var want)) { problems.Add($"{table}: not documented"); continue; }
+                    using var cmd = save.Connection.CreateCommand();
+                    cmd.CommandText = $"PRAGMA table_info(\"{table}\")";
+                    var actual = new HashSet<string>();
+                    using (var r = cmd.ExecuteReader()) while (r.Read()) actual.Add(r.GetString(1));
+                    if (!actual.SetEquals(want)) problems.Add($"{table}: db [{string.Join(",", actual.Order())}] doc [{string.Join(",", want.Order())}]");
+                }
+                Assert.True(problems.Count == 0, string.Join("\n", problems));
+            }
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        }
+        finally { File.Delete(copy); }
+    }
+
     [Fact]
     public void RealSaveTerrainDecompresses()
     {
