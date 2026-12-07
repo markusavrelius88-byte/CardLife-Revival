@@ -1,0 +1,92 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+
+namespace CardLife.Revival
+{
+    /// <summary>
+    /// Harmony-патчи. Цели находятся по имени: многие классы игры internal.
+    /// Если цель не найдена (другая версия игры), патч пропускается с ошибкой в логе.
+    /// </summary>
+    internal static class Patches
+    {
+        public static void ApplyAll(Harmony h)
+        {
+            if (Plugin.ForceOfflineMode.Value)
+                Prefix(h, "Game.Utilities.Account.AccountUtility", "IsOffLineModeEnabled", nameof(ReturnTrue));
+
+            if (Plugin.DisableFtpTelemetry.Value)
+            {
+                foreach (var t in new[] { "SendCraftRequest", "SendPlaytimeRequest", "SendFeedbackRequest", "SendCardygonDataRequest" })
+                    Prefix(h, "Requests.Local." + t, "Upload", nameof(Skip));
+            }
+
+            if (Plugin.DisableDeltaDna.Value)
+            {
+                var type = AccessTools.TypeByName("Framework.Analytics.DeltaDNAAnalyticsEvent");
+                if (type == null) Plugin.Log.LogError("DeltaDNAAnalyticsEvent not found");
+                else
+                {
+                    var methods = type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                        .Where(m => m.ReturnType == typeof(void) && !m.IsSpecialName && !m.IsGenericMethodDefinition);
+                    int n = 0;
+                    foreach (var m in methods) { Patch(h, m, nameof(Skip)); n++; }
+                    Plugin.Log.LogInfo($"DeltaDNA: {n} methods disabled");
+                }
+            }
+
+            if (Plugin.DisableOfflineCcu.Value)
+            {
+                var m = AccessTools.Method("Game.Offline.ReportOfflineCCUEngine:CCUReporter");
+                if (m == null) Plugin.Log.LogError("ReportOfflineCCUEngine.CCUReporter not found");
+                else h.Patch(m, postfix: new HarmonyMethod(typeof(Patches), nameof(EmptyEnumeratorPostfix)));
+            }
+        }
+
+        private static void Prefix(Harmony h, string typeName, string method, string prefixName)
+        {
+            var type = AccessTools.TypeByName(typeName);
+            var target = type == null ? null : AccessTools.Method(type, method);
+            if (target == null)
+            {
+                Plugin.Log.LogError($"Patch target not found: {typeName}.{method}");
+                return;
+            }
+            Patch(h, target, prefixName);
+        }
+
+        private static void Patch(Harmony h, MethodBase target, string prefixName)
+        {
+            try
+            {
+                h.Patch(target, prefix: new HarmonyMethod(typeof(Patches), prefixName));
+                Plugin.Log.LogDebug($"Patched {target.DeclaringType?.FullName}.{target.Name} with {prefixName}");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Failed to patch {target.DeclaringType?.FullName}.{target.Name}: {e}");
+            }
+        }
+
+        // --- тела патчей ---
+
+        /// <summary>Пропустить оригинальный метод (void).</summary>
+        private static bool Skip() => false;
+
+        /// <summary>Подменить результат bool-метода на true.</summary>
+        private static bool ReturnTrue(ref bool __result)
+        {
+            __result = true;
+            return false;
+        }
+
+        private static void EmptyEnumeratorPostfix(ref IEnumerator __result) => __result = Empty();
+
+        private static IEnumerator Empty()
+        {
+            yield break;
+        }
+    }
+}

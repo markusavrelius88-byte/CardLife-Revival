@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BepInEx 5 плагин для CardLife (Unity 2018.3, Mono, профиль .NET 4.x).
+    Внутри Unity Mono .NET 10 не исполняется, поэтому цель — net472,
+    а SDK .NET 10 используется только для сборки.
+    Сборки игры и BepInEx берутся из установленной копии (GamePath) и
+    в выходную папку не копируются (Private=false).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>CardLife.Revival</AssemblyName>
+    <RootNamespace>CardLife.Revival</RootNamespace>
+    <Version>0.1.0</Version>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GamePath Condition="'$(GamePath)' == ''">$(MSBuildThisFileDirectory)..\..\game\</GamePath>
+    <ManagedPath>$(GamePath)Cardlife_Data\Managed\</ManagedPath>
+    <BepInExCore>$(GamePath)BepInEx\core\</BepInExCore>
+    <!-- скопировать собранный плагин в BepInEx\plugins копии игры -->
+    <DeployToGame Condition="'$(DeployToGame)' == ''">true</DeployToGame>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Только reference assemblies Microsoft для net472 (dev-зависимость, в рантайм не попадает) -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCore)BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCore)0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(ManagedPath)Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(ManagedPath)Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(ManagedPath)UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedPath)UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Svelto.Common"><HintPath>$(ManagedPath)Svelto.Common.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <Target Name="DeployPlugin" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true' And Exists('$(GamePath)BepInEx')">
+    <MakeDir Directories="$(GamePath)BepInEx\plugins\CardLife.Revival" />
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(GamePath)BepInEx\plugins\CardLife.Revival" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="CardLife.Revival -> $(GamePath)BepInEx\plugins\CardLife.Revival" />
+  </Target>
+
+</Project>
