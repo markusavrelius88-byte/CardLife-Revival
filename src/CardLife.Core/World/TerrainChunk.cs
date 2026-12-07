@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace CardLife.Core.World;
 
@@ -8,6 +8,8 @@ public sealed class MeshData
     public List<Vector3> Positions { get; } = [];
     public List<Vector3> Normals { get; } = [];
     public List<int> Indices { get; } = [];
+    /// <summary>Материал вершины — индекс в TerrainGenerator.Materials.</summary>
+    public List<byte> Materials { get; } = [];
     public bool IsEmpty => Indices.Count == 0;
 }
 
@@ -128,7 +130,7 @@ public sealed class TerrainChunk
 
     private static Vector3 Corner(int i) => new(i & 1, (i >> 1) & 1, (i >> 2) & 1);
 
-    public MeshData BuildMesh()
+    public MeshData BuildMesh(TerrainGenerator? gen = null)
     {
         var mesh = new MeshData();
         const int C = Size + 2; // ячейки −1 … Size
@@ -166,7 +168,11 @@ public sealed class TerrainChunk
                         SampleLocal(local + new Vector3(e, 0, 0)) - SampleLocal(local - new Vector3(e, 0, 0)),
                         SampleLocal(local + new Vector3(0, e, 0)) - SampleLocal(local - new Vector3(0, e, 0)),
                         SampleLocal(local + new Vector3(0, 0, e)) - SampleLocal(local - new Vector3(0, 0, e)));
-                    mesh.Normals.Add(g.LengthSquared() > 1e-12f ? Vector3.Normalize(-g) : Vector3.UnitY);
+                    var nrm = g.LengthSquared() > 1e-12f ? Vector3.Normalize(-g) : Vector3.UnitY;
+                    mesh.Normals.Add(nrm);
+                    // Материал — чуть внутри земли (против нормали): у стенки ямы видно, что под грунтом камень.
+                    var inside = o + (local - nrm * 0.5f) * VoxelSize;
+                    mesh.Materials.Add(gen?.MaterialAt(inside.X, inside.Y, inside.Z) ?? 0);
                 }
 
         // Четырёхугольники: ребро из узла p вдоль оси a; его делят 4 ячейки со смещением −1 по двум другим осям.

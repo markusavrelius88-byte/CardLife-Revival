@@ -11,6 +11,16 @@ public sealed class TerrainGenerator
     public double SeaLevel { get; } = 12;
     private readonly Noise _hills, _detail, _mountains, _caves;
 
+    private readonly Noise _strata, _oreA, _oreB;
+
+    /// <summary>
+    /// Материалы вокселей — ключи Terrain.json игры (у каждого — Drop, TerrainStats и CardType с текстурой).
+    /// Индекс в этом списке пишется в меш (MeshData.Materials). Раскладка слоёв и жил — своя (гипотеза «на глаз»;
+    /// у оригинала — TerrainStrataNoise / TerrainOreNoise / TerrainCaveOreParameters, пока не перенесены).
+    /// </summary>
+    public static readonly string[] Materials = ["Dirt", "Stone", "OreCopper", "OreIron"];
+    public const byte Dirt = 0, Stone = 1, OreCopper = 2, OreIron = 3;
+
     public TerrainGenerator(int seed)
     {
         Seed = seed;
@@ -18,6 +28,20 @@ public sealed class TerrainGenerator
         _detail = new Noise(seed + 1);
         _mountains = new Noise(seed + 2);
         _caves = new Noise(seed + 3);
+        _strata = new Noise(seed + 4);
+        _oreA = new Noise(seed + 5);
+        _oreB = new Noise(seed + 6);
+    }
+
+    /// <summary>Материал в точке по глубине под исходной поверхностью: грунт, ниже камень, в камне — жилы руды.</summary>
+    public byte MaterialAt(double x, double y, double z)
+    {
+        double depth = Height(x, z) - y;
+        double stoneTop = 3.5 + _strata.Sample(x / 30, z / 30) * 2;
+        if (depth < stoneTop) return Dirt;
+        if (depth > 6 && _oreA.Sample(x / 7, y / 7, z / 7) > 0.42) return OreCopper;
+        if (depth > 14 && _oreB.Sample(x / 6, y / 6, z / 6) > 0.45) return OreIron;
+        return Stone;
     }
 
     /// <summary>Высота поверхности без пещер.</summary>
