@@ -35,7 +35,7 @@ namespace CardLife.Revival
         private const string Marker = "_generated_by_cardlife_revival.txt";
 
         private static bool _window;
-        private static Rect _rect = new Rect(60, 60, 480, 600);
+        private static Rect _rect = new Rect(60, 60, 500, 620);
         private static string _status = "";
 
         private struct Edit
@@ -170,16 +170,19 @@ namespace CardLife.Revival
 
         private static int _tab;
         internal static void ShowForTest(bool show, int tab) { _window = show; _tab = tab; }
-        private static readonly string[] Tabs = { "Мир", "Графика и удобства" };
+        private static readonly string[] Tabs = { "Мир", "Графика", "Интерфейс" };
+        private static readonly string[] AaNames = { "Как в игре", "FXAA", "SMAA", "TAA" };
+        private static readonly string[] AoNames = { "Как в игре", "Выкл", "Высокое", "Ультра" };
+        private static readonly string[] ColorNames = { "Как в игре", "Сочно", "Тепло", "Кино" };
         private static readonly string[] FullscreenNames = { "Как в игре", "Окно без рамки", "Эксклюзивный" };
 
         private static void DrawWindow(int id)
         {
             _tab = GUILayout.Toolbar(_tab, Tabs);
-            if (_tab == 0) DrawWorldTab(); else DrawGraphicsTab();
+            if (_tab == 0) DrawWorldTab(); else if (_tab == 1) DrawGraphicsTab(); else DrawInterfaceTab();
             GUILayout.Label($"Клавиши: {Plugin.WorldHotkey.Value} — это окно, {Plugin.ConsoleHotkey.Value} — консоль, " +
                             $"{Plugin.BackupHotkey.Value} — снимок мира, {Plugin.ScreenshotHotkey.Value} — скриншот, " +
-                            $"{Plugin.HideHudHotkey.Value} — скрыть интерфейс, {Plugin.FpsHotkey.Value} — FPS.");
+                            $"{Plugin.HideHudHotkey.Value} — скрыть интерфейс, {Plugin.FpsHotkey.Value} — FPS, {Plugin.HudHotkey.Value} — панель.");
             GUI.DragWindow();
         }
 
@@ -207,23 +210,61 @@ namespace CardLife.Revival
             GUILayout.Label(_status);
         }
 
+        private static Vector2 _scroll;
+
         /// <summary>Эти значения действуют сразу (их читают Tick-и); «Сохранить» записывает конфиг.</summary>
         private static void DrawGraphicsTab()
         {
             GUILayout.Label("Действует сразу. «Сохранить» — запомнить для следующих запусков.");
+            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(400));
+            Plugin.EnhancedEnabled.Value = GUILayout.Toggle(Plugin.EnhancedEnabled.Value, " Улучшенная графика (поверх пресета игры)");
+            GUI.enabled = Plugin.EnhancedEnabled.Value;
+            GUILayout.Label("Сглаживание:");
+            Plugin.EnhancedAa.Value = (GraphicsEnhance.AaMode)GUILayout.Toolbar((int)Plugin.EnhancedAa.Value, AaNames);
+            if (Plugin.EnhancedAa.Value == GraphicsEnhance.AaMode.TAA) FloatSlider("Резкость TAA", Plugin.TaaSharpness, 0f, 1f);
+            GUILayout.Label("Затенение (SSAO):");
+            Plugin.EnhancedAo.Value = (GraphicsEnhance.AoMode)GUILayout.Toolbar((int)Plugin.EnhancedAo.Value, AoNames);
+            GUILayout.Label("Цвет:");
+            Plugin.Color.Value = (GraphicsEnhance.ColorPreset)GUILayout.Toolbar((int)Plugin.Color.Value, ColorNames);
+            Plugin.EnhancedShadows.Value = GUILayout.Toggle(Plugin.EnhancedShadows.Value, " Тени высокого разрешения, 4 каскада");
+            Plugin.Anisotropic.Value = GUILayout.Toggle(Plugin.Anisotropic.Value, " Анизотропная фильтрация 16×");
+            Plugin.Reflections.Value = GUILayout.Toggle(Plugin.Reflections.Value, " Отражения (SSR)");
+            FloatSlider("Дальность прорисовки объектов", Plugin.DrawDistanceScale, 0.5f, 4f);
+            FloatSlider("Свечение (bloom)", Plugin.BloomIntensity, 0f, 3f);
+            GUI.enabled = true;
             IntSlider("Поле зрения по горизонтали (0 = ползунок игры)", Plugin.FieldOfView, 0, 150);
             if (Plugin.FieldOfView.Value > 0 && Plugin.FieldOfView.Value < 40) Plugin.FieldOfView.Value = 40;
             IntSlider("Лимит кадров (0 = как в игре)", Plugin.FrameRateLimit, 0, 360);
-            FloatSlider("Масштаб HUD", Plugin.UiScale, 0.5f, 3f);
             GUILayout.Label($"Дальность теней, м (0 = как в игре): {Plugin.ShadowDistance.Value:0}");
             Plugin.ShadowDistance.Value = Mathf.Round(GUILayout.HorizontalSlider(Plugin.ShadowDistance.Value, 0f, 500f) / 10f) * 10f;
             FloatSlider("LOD bias (0 = как в игре)", Plugin.LodBias, 0f, 5f);
             GUILayout.Label("Полный экран:");
             Plugin.FullscreenMode.Value = (FullscreenKind)GUILayout.Toolbar((int)Plugin.FullscreenMode.Value, FullscreenNames);
-            Plugin.ShowFps.Value = GUILayout.Toggle(Plugin.ShowFps.Value, " Счётчик кадров");
+            GUILayout.EndScrollView();
+            SaveCloseButtons();
+        }
+
+        private static void DrawInterfaceTab()
+        {
+            GUILayout.Label("Действует сразу. «Сохранить» — запомнить для следующих запусков.");
+            Plugin.HudEnabled.Value = GUILayout.Toggle(Plugin.HudEnabled.Value, $" Информационная панель ({Plugin.HudHotkey.Value})");
+            GUI.enabled = Plugin.HudEnabled.Value;
+            Plugin.HudDayNight.Value = GUILayout.Toggle(Plugin.HudDayNight.Value, "   день/ночь и время до смены");
+            Plugin.HudCoordinates.Value = GUILayout.Toggle(Plugin.HudCoordinates.Value, "   координаты и направление");
+            Plugin.HudHunger.Value = GUILayout.Toggle(Plugin.HudHunger.Value, "   сытость числом");
+            Plugin.HudClock.Value = GUILayout.Toggle(Plugin.HudClock.Value, "   реальное время");
+            GUI.enabled = true;
+            FloatSlider("Масштаб HUD", Plugin.UiScale, 0.5f, 3f);
+            Plugin.ShowFps.Value = GUILayout.Toggle(Plugin.ShowFps.Value, $" Счётчик кадров ({Plugin.FpsHotkey.Value})");
             Plugin.MuteWhenUnfocused.Value = GUILayout.Toggle(Plugin.MuteWhenUnfocused.Value, " Тишина, когда окно не активно");
             IntSlider("Увеличение скриншота", Plugin.ScreenshotSuperSize, 1, 4);
+            Plugin.ZoomEnabled.Value = GUILayout.Toggle(Plugin.ZoomEnabled.Value, $" Приближение ({Plugin.ZoomHotkey.Value}, держать)");
+            if (Plugin.ZoomEnabled.Value) FloatSlider("Кратность приближения", Plugin.ZoomFactor, 1.5f, 8f);
+            SaveCloseButtons();
+        }
 
+        private static void SaveCloseButtons()
+        {
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Сохранить")) { ConfigWatcher.SaveOwn(); _status = "Настройки сохранены"; }
             if (GUILayout.Button("Закрыть")) _window = false;

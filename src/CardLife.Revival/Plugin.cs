@@ -17,7 +17,7 @@ namespace CardLife.Revival
     {
         public const string Guid = "cardlife.revival";
         public const string Name = "CardLife Revival";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -74,6 +74,30 @@ namespace CardLife.Revival
         internal static ConfigEntry<FullscreenKind> FullscreenMode;
         internal static ConfigEntry<float> CraftSpeed;
         internal static ConfigEntry<int> StackSize;
+
+        // [Enhanced]
+        internal static ConfigEntry<bool> EnhancedEnabled;
+        internal static ConfigEntry<GraphicsEnhance.AaMode> EnhancedAa;
+        internal static ConfigEntry<float> TaaSharpness;
+        internal static ConfigEntry<GraphicsEnhance.AoMode> EnhancedAo;
+        internal static ConfigEntry<bool> EnhancedShadows;
+        internal static ConfigEntry<bool> Anisotropic;
+        internal static ConfigEntry<float> DrawDistanceScale;
+        internal static ConfigEntry<bool> Reflections;
+        internal static ConfigEntry<GraphicsEnhance.ColorPreset> Color;
+        internal static ConfigEntry<float> BloomIntensity;
+
+        internal static ConfigEntry<bool> ZoomEnabled;
+        internal static ConfigEntry<KeyboardShortcut> ZoomHotkey;
+        internal static ConfigEntry<float> ZoomFactor;
+
+        // [HUD]
+        internal static ConfigEntry<bool> HudEnabled;
+        internal static ConfigEntry<KeyboardShortcut> HudHotkey;
+        internal static ConfigEntry<bool> HudDayNight;
+        internal static ConfigEntry<bool> HudCoordinates;
+        internal static ConfigEntry<bool> HudHunger;
+        internal static ConfigEntry<bool> HudClock;
 
         // [QoL]
         internal static ConfigEntry<KeyboardShortcut> ScreenshotHotkey;
@@ -140,7 +164,7 @@ namespace CardLife.Revival
             }
             if (!IsServer)
             {
-                Safe(TInput, 0); Safe(TGraphics, 1); Safe(TConsole, 2); Safe(TWorld, 3); Safe(TQol, 4);
+                Safe(TInput, 0); Safe(TGraphics, 1); Safe(TConsole, 2); Safe(TWorld, 3); Safe(TQol, 4); Safe(TEnhance, 11); Safe(THud, 12);
             }
             Safe(TConfig, 10);
             Safe(TBackups, 5);
@@ -149,7 +173,7 @@ namespace CardLife.Revival
 
         private void LateUpdate()
         {
-            if (!IsServer) Safe(TConsoleLate, 7);
+            if (!IsServer) { Safe(TConsoleLate, 7); Safe(TZoom, 14); }
         }
 
         private void OnApplicationQuit() => SaveBackups.OnQuit();
@@ -159,6 +183,7 @@ namespace CardLife.Revival
             if (IsServer) return;
             Safe(GWorld, 8);
             Safe(GQol, 9);
+            Safe(GHud, 13);
         }
 
         /// <summary>
@@ -169,7 +194,7 @@ namespace CardLife.Revival
         // Делегаты один раз: группа методов в вызове создаёт новый объект каждый кадр (C# 7.3).
         private static readonly Action TInput = InputFocus.Tick, TGraphics = GraphicsTweaks.Tick, TConsole = DevConsole.Tick,
             TWorld = WorldSettings.Tick, TQol = Qol.Tick, TBackups = SaveBackups.Tick, TDiag = Diagnostics.Tick,
-            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
+            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, TEnhance = GraphicsEnhance.Tick, THud = Hud.Tick, TZoom = GraphicsTweaks.LateTick, GHud = Hud.OnGUI, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
         private static void Safe(Action tick, int slot)
         {
             try { tick(); }
@@ -267,6 +292,34 @@ namespace CardLife.Revival
             StackSize = Config.Bind("World", "StackSize", 0,
                 "Размер стопки ресурсов в единицах (InventoryResourceCountCap). 0 = как в игре (99); допустимо 99–9999. " +
                 "Меньше 99 не разрешено: предметы сверх предела в сохранённых стопках могли бы потеряться.");
+
+            EnhancedEnabled = Config.Bind("Enhanced", "Enabled", true,
+                "Улучшенная графика поверх пресета игры (Post Processing v2 и настройки Unity). Выключено — как в оригинале.");
+            EnhancedAa = Config.Bind("Enhanced", "Antialiasing", GraphicsEnhance.AaMode.SMAA,
+                "Сглаживание: Game — как в пресете (FXAA), FXAA, SMAA — чётче FXAA, TAA — лучше всего убирает лесенки на листве, но слегка мылит.");
+            TaaSharpness = Config.Bind("Enhanced", "TaaSharpness", 0.5f, "Резкость TAA (0–1).");
+            EnhancedAo = Config.Bind("Enhanced", "AmbientOcclusion", GraphicsEnhance.AoMode.High,
+                "Затенение (SSAO) там, где его включает пресет игры: Game — как в игре, Off — выключить, High/Ultra — Multi-scale Volumetric Obscurance.");
+            EnhancedShadows = Config.Bind("Enhanced", "HighQualityShadows", true, "Тени: разрешение VeryHigh и 4 каскада (меньше «лесенки» и мерцания).");
+            Anisotropic = Config.Bind("Enhanced", "AnisotropicFiltering", true, "Анизотропная фильтрация 16× — чёткие текстуры земли под углом.");
+            DrawDistanceScale = Config.Bind("Enhanced", "DrawDistanceScale", 1.5f,
+                "Множитель дальности прорисовки объектов (деревья, постройки, существа) от пресета игры, 0.5–4. Ландшафт не меняется.");
+            Reflections = Config.Bind("Enhanced", "ScreenSpaceReflections", false, "Отражения в экранном пространстве (SSR). Заметно на воде; дорого.");
+            Color = Config.Bind("Enhanced", "ColorPreset", GraphicsEnhance.ColorPreset.Game,
+                "Цветокоррекция поверх игры: Game, Vivid (сочнее), Warm (теплее), Cinematic (контраст и тонмаппинг ACES).");
+            BloomIntensity = Config.Bind("Enhanced", "BloomIntensity", 1f, "Множитель свечения (bloom), 0–3.");
+
+            HudEnabled = Config.Bind("HUD", "Enabled", true, "Информационная панель в правом верхнем углу (только в мире, скрывается при открытых окнах).");
+            HudHotkey = Config.Bind("HUD", "Hotkey", new KeyboardShortcut(UnityEngine.KeyCode.F6), "Показать/скрыть панель.");
+            HudDayNight = Config.Bind("HUD", "DayNight", true, "День или ночь и сколько минут осталось до смены.");
+            HudCoordinates = Config.Bind("HUD", "Coordinates", true, "Координаты и направление взгляда.");
+            HudHunger = Config.Bind("HUD", "Hunger", true, "Сытость числом (у здоровья и выносливости число есть в игре).");
+            HudClock = Config.Bind("HUD", "Clock", false, "Реальное время.");
+
+            ZoomEnabled = Config.Bind("QoL", "Zoom", true, "Приближение, пока зажата клавиша (как в OptiFine).");
+            ZoomHotkey = Config.Bind("QoL", "ZoomHotkey", new KeyboardShortcut(UnityEngine.KeyCode.Z),
+                "Клавиша приближения. Если Z занята в ваших настройках управления игры — поменяйте (например Mouse3 — боковая кнопка мыши).");
+            ZoomFactor = Config.Bind("QoL", "ZoomFactor", 3f, "Во сколько раз приближать (1.5–8).");
 
             ScreenshotHotkey = Config.Bind("QoL", "ScreenshotHotkey", new KeyboardShortcut(UnityEngine.KeyCode.F12),
                 "Снимок экрана в папку Screenshots в корне игры.");

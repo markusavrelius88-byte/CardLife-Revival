@@ -30,6 +30,33 @@ namespace CardLife.Revival
         private static readonly Dictionary<int, float> UiOriginalFactor = new Dictionary<int, float>();
 
         private static bool FovActive => Plugin.FovFromSettings.Value || Plugin.FieldOfView.Value > 0;
+        private static float _zoom; // 0 — обычный вид, 1 — полное приближение
+
+        /// <summary>
+        /// Приближение (как «зум» OptiFine): пока клавиша зажата, угол камеры плавно уменьшается в ZoomFactor раз;
+        /// после отпускания возвращается к углу, который был до приближения. Из LateUpdate — после движков игры
+        /// (CameraFOVEngine меняет угол при прицеливании). Не работает, когда курсор свободен (открыто окно).
+        /// </summary>
+        private static float _zoomBaseFov;
+        private static Camera _zoomCam;
+        public static void LateTick()
+        {
+            if (!Plugin.ZoomEnabled.Value) return;
+            bool held = Plugin.ZoomHotkey.Value.IsPressed() && !Cursor.visible;
+            if (held && _zoom <= 0f)
+            {
+                _zoomCam = _camera != null ? _camera : Camera.main; // поиск по тегу — только в момент нажатия
+                if (_zoomCam != null) _zoomBaseFov = _zoomCam.fieldOfView;
+            }
+            var cam = _zoomCam;
+            if (cam == null) { _zoom = 0; return; }
+            float target = held ? 1f : 0f;
+            if (Mathf.Approximately(_zoom, target) && target == 0f) return;
+            _zoom = Mathf.MoveTowards(_zoom, target, Time.unscaledDeltaTime * 6f);
+            float k = Mathf.Max(1.5f, Plugin.ZoomFactor.Value);
+            float eased = _zoom * _zoom * (3f - 2f * _zoom);
+            cam.fieldOfView = Mathf.Lerp(_zoomBaseFov, _zoomBaseFov / k, eased);
+        }
 
         public static void Apply(Harmony h)
         {

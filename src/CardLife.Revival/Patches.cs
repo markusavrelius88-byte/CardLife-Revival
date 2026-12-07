@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
@@ -16,6 +16,10 @@ namespace CardLife.Revival
         {
             try { GraphicsTweaks.Apply(h); }
             catch (Exception e) { Plugin.Log.LogError("GraphicsTweaks: " + e); }
+            try { Hud.Apply(h); }
+            catch (Exception e) { Plugin.Log.LogError("Hud: " + e); }
+            try { GraphicsEnhance.Apply(h); }
+            catch (Exception e) { Plugin.Log.LogError("GraphicsEnhance: " + e); }
             try { SaveBackups.Apply(h); }
             catch (Exception e) { Plugin.Log.LogError("SaveBackups: " + e); }
             if (!Plugin.IsServer)

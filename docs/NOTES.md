@@ -678,3 +678,20 @@
   Проверено: правка файла во время работы → «Config reloaded».
 - Окно F11: вкладки «Мир» и «Графика и удобства» (FOV, лимит кадров, HUD, тени, LOD, полный экран, FPS, тишина,
   увеличение скриншота) — значения действуют сразу. Проверено снимком из `-revival-selftest-qol`.
+
+## 2026-12-08 — плагин 0.4.0: улучшенная графика, панель HUD, приближение
+- Графика игры: Post Processing Stack v2 (`Unity.Postprocessing.Runtime.dll`), deferred (`UseDeferredRendering`).
+  `Game.QualitySettings.CameraSettingsEngine.UpdateSettings` по пресету `GameData\QualityWorldSettings.json` ставит
+  `PostProcessLayer.antialiasingMode` (во всех пресетах AA = 1 — FXAA), `AmbientOcclusion/Bloom/ColorGrading.active`
+  через `Game.GameCamera.PostProcessCameraImplementor`, тени, `layerCullDistances`. `GraphicsEnhance`: префикс
+  UpdateSettings забывает сохранённые значения игры, постфикс/смена [Enhanced] — применить заново; исходные значения
+  (AA, cull, AO mode/quality/intensity, grading, bloom, SSR, тени, анизотропия) запоминаются и возвращаются при выключении.
+  API PPv2 сверено с декомпиляцией `Unity.Postprocessing.Runtime.dll` (во временной папке, в репозиторий не идёт).
+  Проверено: в меню применяется к 1 камере без ошибок. Визуальное сравнение в меню ненадёжно (в меню идёт смена дня).
+- HUD: `Game.Env.VFX.SkyDomeTextures_Controler` (публичные `animationAmount`, `m_isDay`; сеттер
+  `lastServerDayNightVal`: день = значение < 0.5). Скорость анимации днём/ночью разная (`DayNightClientEngine`:
+  AnimationTotalLength·0.5/LengthOfDay|LengthOfNight) — меряем по ходу игры. Сытость — `FoodBarEngine.OnFoodPointsUpdate`
+  `BarUpdate.targetValue` (очки, лог DebugLog: 100 → 99.3 → 98.2). У здоровья и выносливости число уже есть
+  (`LocalHealthVisualizationEngine` HEALTH_TEXT_FORMAT, `StaminaBarEngine.displayedText`).
+- Приближение: LateUpdate, `fieldOfView` камеры персонажа, возврат к углу до приближения.
+- Не проверено в мире: панель HUD, приближение, эффекты [Enhanced] на ландшафте.

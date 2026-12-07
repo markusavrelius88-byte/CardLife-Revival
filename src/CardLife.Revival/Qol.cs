@@ -50,7 +50,9 @@ namespace CardLife.Revival
                 case 4: ToggleHud(); break;
                 case 5: WorldSettings.ShowForTest(true, 1); break;
                 case 6: TakeScreenshot(); break;
-                case 7: WorldSettings.ShowForTest(false, 0); Plugin.Log.LogInfo($"QoL selftest done: volume={AudioListener.volume} fullscreen={Screen.fullScreenMode}"); _selfTestStep = -1; break;
+                case 7: WorldSettings.ShowForTest(true, 2); break;
+                case 8: TakeScreenshot(); break;
+                case 9: WorldSettings.ShowForTest(false, 0); Plugin.Log.LogInfo($"QoL selftest done: volume={AudioListener.volume} fullscreen={Screen.fullScreenMode}"); _selfTestStep = -1; break;
             }
             _selfTestAt = Time.realtimeSinceStartup + 2f;
         }
