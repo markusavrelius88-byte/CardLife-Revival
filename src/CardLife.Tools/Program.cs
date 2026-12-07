@@ -100,6 +100,53 @@ switch (cmd)
         Console.WriteLine($"Прежняя база сохранена: {safety}");
         break;
     }
+    case "items":
+    {
+        var catalog = Catalog();
+        string query = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : "";
+        foreach (var i in catalog.Search(query))
+            Console.WriteLine($"  {i.HashId}  {i.Name,-34} {i.Key,-36} {i.Type}");
+        break;
+    }
+    case "give":
+    case "remove":
+    {
+        // give <предмет> <количество> | remove <слот>   [--player <PublicID>] [--game N] [--datadir <папка>]
+        if (args.Length < (cmd == "give" ? 3 : 2)) throw new ArgumentException(cmd == "give" ? "give <предмет> <количество>" : "remove <слот>");
+        string db = DbArg(-1);
+        var data = GameDataSet.Load(game);
+        var catalog = ItemCatalog.Build(data, Localization.Load(game, GetOption("--lang") ?? "Russian"));
+        ItemInfo? item = null;
+        if (cmd == "give")
+        {
+            var found = catalog.Search(args[1]);
+            if (found.Count != 1)
+            {
+                Console.WriteLine(found.Count == 0 ? $"Предмет «{args[1]}» не найден. Поиск: items <часть названия>" : $"Несколько предметов по «{args[1]}», уточните (ключ или хэш):");
+                foreach (var i in found.Take(30)) Console.WriteLine($"  {i.HashId}  {i.Name,-34} {i.Key}");
+                Environment.ExitCode = 1;
+                break;
+            }
+            item = found[0];
+        }
+        using var editor = SaveEditor.Open(db, catalog, data);
+        long gameId = editor.ResolveGameId(GetOption("--game") is { } g ? long.Parse(g) : null);
+        string player = GetOption("--player") ?? SaveEditor.HostId(db);
+        if (!editor.Players(gameId).Contains(player, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Игрок {player} не входил в мир {gameId}. Игроки: {string.Join(", ", editor.Players(gameId))}");
+        Console.WriteLine($"Снимок перед правкой: {editor.SnapshotPath}");
+        if (item != null)
+        {
+            var slots = editor.Give(player, gameId, item, long.Parse(args[2]));
+            Console.WriteLine($"Выдано: {item.Name} × {args[2]} → слоты {string.Join(", ", slots)} (игрок {player}, мир {gameId})");
+        }
+        else
+        {
+            var row = editor.Remove(player, gameId, int.Parse(args[1]));
+            Console.WriteLine(row == null ? $"Слот {args[1]} пуст." : $"Удалено из слота {args[1]}: {catalog.Find(row.ItemHashId)?.Name ?? row.ItemHashId} ({row.Count})");
+        }
+        break;
+    }
     case "sql":
     {
         // Только чтение: база открывается в режиме ReadOnly.
@@ -113,14 +160,17 @@ switch (cmd)
         break;
     }
     default:
-        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | inventory [db] [--lang English] | backups [db] | restore <N> [db] | sql <db> \"<SELECT ...>\"   (вместо db: --datadir <папка>)");
+        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | inventory [db] [--lang English] | backups [db] | restore <N> [db] | items [текст] | give <предмет> <кол-во> [--player id] [--game N] | remove <слот> | sql <db> \"<SELECT ...>\"   (вместо db: --datadir <папка>)");
         break;
 }
 
-// База: аргумент на позиции i (если он не опция), --datadir <папка игры с данными> или самая свежая в %LocalLow%.
+ItemCatalog Catalog() => ItemCatalog.Build(GameDataSet.Load(game), Localization.Load(game, GetOption("--lang") ?? "Russian"));
+
+// База: аргумент на позиции i (если он не опция; i < 0 — только опции), --db <файл>, --datadir <папка> или самая свежая в %LocalLow%.
 string DbArg(int i)
 {
-    if (args.Length > i && !args[i].StartsWith("--")) return args[i];
+    if (GetOption("--db") is { } explicitDb) return explicitDb;
+    if (i >= 0 && args.Length > i && !args[i].StartsWith("--")) return args[i];
     string? dir = GetOption("--datadir");
     if (dir != null && !Path.IsPathRooted(dir)) dir = Path.Combine(game, dir);
     return SaveDatabase.FindOfflineDatabases(dir).FirstOrDefault()

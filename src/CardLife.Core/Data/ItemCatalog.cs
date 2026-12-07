@@ -73,5 +73,19 @@ public sealed class ItemCatalog
     }
 
     public ItemInfo? Find(string hashId) => _byHash.GetValueOrDefault(hashId);
+
+    public IEnumerable<ItemInfo> All => _byHash.Values;
+
+    /// <summary>Поиск по хэшу, ключу или названию: сначала точное совпадение, иначе все вхождения подстроки.</summary>
+    public List<ItemInfo> Search(string query)
+    {
+        var exact = _byHash.Values.Where(i => i.HashId.Equals(query, StringComparison.OrdinalIgnoreCase)
+                                              || i.Key.Equals(query, StringComparison.OrdinalIgnoreCase)
+                                              || i.Name.Equals(query, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (exact.Count > 0) return exact;
+        return _byHash.Values.Where(i => i.Key.Contains(query, StringComparison.OrdinalIgnoreCase)
+                                         || i.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                             .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
     public int Count => _byHash.Count;
 }

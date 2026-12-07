@@ -37,6 +37,16 @@ public sealed class SaveDatabase : IDisposable
         return new SaveDatabase(conn);
     }
 
+    /// <summary>Открыть на запись. Только для SaveEditor: игра должна быть закрыта.</summary>
+    public static SaveDatabase OpenReadWrite(string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException(path);
+        var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+        { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+        conn.Open();
+        return new SaveDatabase(conn);
+    }
+
     public SqliteConnection Connection => _conn;
 
     public List<string> Tables()

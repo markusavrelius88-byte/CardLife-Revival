@@ -436,3 +436,27 @@
   предметов распознаны (только чтение; восстановление на реальной базе не запускалось, проверено тестом
   на временных файлах).
 - Тесты: 20/20.
+
+## 2026-12-07 — Этап 4: редактор инвентаря
+- Источники (сервер, декомпилированный код):
+  - запись/удаление — `Requests.Offline.Server.OfflineSaveInventoryRequest` (INSERT/UPDATE inventory),
+    `OfflineDeleteInventoryRequest` (по uniqueId+gameId), `OfflineDeleteDurabilityItemRequest` (durability.itemId);
+    enchantments при удалении игра не чистит;
+  - uniqueId — `GameServer.UniqueIds.UniqueIdUtility.GetNewInventoryUniqueId`: globaldata 'inventoryuid' + 1, счётчик
+    общий для инвентаря, сундуков (ServerStorageEngine), крафта, подбора, наград, разделения стопок;
+  - слоты — `Utilities.GameConstants`: 0–9 панель, 10–49 рюкзак (PLAYER_STORAGE_SLOT_COUNT 50), 50–53 броня,
+    54–57 аксессуары, 58–60 души;
+  - стопка — `InventoryUtility.GetStackCapTotalAmount`: классы с IStackableResourceData (Structure, TerrainResource,
+    FloraResource, CreatureResource, CraftingMat, UsableResource, Projectile) — ItemsPerUnit × InventoryResourceCountCap (99
+    в CharacterBaseStats.json), остальные — 1;
+  - загрузка — `GameServer.PlayerLoading.ServerInventoryLoadingEngine.AssignLoadedResources`: slotIndex < 0 или занятый
+    слот → первый свободный, а если свободного нет — **предмет удаляется из базы**; неизвестный hashId пропускается.
+- `Core\Saves\SaveEditor.cs`: Give (только в свободные слоты 0–49, отказ при нехватке), Remove (inventory + durability),
+  новый id = max(счётчик, MAX(inventory.uniqueId), MAX(storagechests.resourceId)) + 1, счётчик обновляется в той же
+  транзакции; снимок `before-edit` перед правкой; отказ, если игра запущена.
+- Tools: `items`, `give`, `remove`, опции `--player`, `--game`, `--db`.
+- Проверено в игре (`Sandbox/Edit`, новый мир): выданы кирка, лопата, песок 150 → в панели кирка, лопата, ×99, ×51;
+  кирка в руке работает, полоса прочности полная (строки durability нет — это значит «новая»); после выхода строки на
+  месте, счётчик 4. Тест на копии реального сохранения (выдача, счётчик, удаление, отказ при 60 слотах). Тесты 21/21.
+- Ещё один вылет драйвера при создании мира (ntdll 0xc0000005), повтор прошёл.
+- Не проверено: выдача гостю (`--player`) в игре, предметы в слоты экипировки (редактор их не трогает).

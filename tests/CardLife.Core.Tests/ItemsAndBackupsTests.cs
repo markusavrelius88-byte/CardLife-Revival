@@ -43,6 +43,71 @@ public class ItemCatalogTests
     }
 }
 
+public class SaveEditorTests
+{
+    [Fact]
+    public void GiveAndRemoveOnCopyOfRealSave()
+    {
+        if (GameFiles.Root == null || SaveBackups.GameIsRunning()) return;
+        var src = SaveDatabase.FindOfflineDatabases().FirstOrDefault();
+        if (src == null) return;
+        var data = GameDataSet.Load(GameFiles.Root);
+        var cat = ItemCatalog.Build(data, Localization.Load(GameFiles.Root, "English"));
+        string dir = Path.Combine(Path.GetTempPath(), "cl-ed-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string db = Path.Combine(dir, Path.GetFileName(src));
+        File.Copy(src, db);
+        try
+        {
+            using (var ed = SaveEditor.Open(db, cat, data))
+            {
+                Assert.True(File.Exists(ed.SnapshotPath));
+                long gameId = ed.ResolveGameId(null);
+                string host = SaveEditor.HostId(db);
+                var before = ed.Inventory(host, gameId);
+                long maxUid = before.Max(r => r.UniqueId);
+
+                var sand = cat.Find("00483d2f")!;
+                Assert.Equal(990, ed.StackCap(sand)); // 10 фрагментов × 99
+                var sandSlots = ed.Give(host, gameId, sand, 150); // 1500 фрагментов → 990 + 510
+                Assert.Equal(2, sandSlots.Count);
+                var tool = cat.Find("0b78740e")!;
+                Assert.Equal(1, ed.StackCap(tool));
+                var toolSlots = ed.Give(host, gameId, tool, 2);
+                Assert.Equal(2, toolSlots.Count);
+
+                var after = ed.Inventory(host, gameId);
+                Assert.Equal(before.Count + 4, after.Count);
+                var added = after.Where(r => r.UniqueId > maxUid).OrderBy(r => r.UniqueId).ToList();
+                Assert.Equal([990L, 510L, 1L, 1L], added.Select(r => r.Count));
+                Assert.Equal(after.Count, after.Select(r => r.SlotIndex).Distinct().Count()); // слоты не пересекаются
+                Assert.All(added, r => Assert.InRange(r.SlotIndex, 0, 49));
+
+                // Счётчик игры сдвинут на последний выданный id
+                using (var ro = SaveDatabase.OpenReadOnly(db))
+                using (var q = ro.Connection.CreateCommand())
+                {
+                    q.CommandText = $"SELECT inventoryCountValue FROM globaldata WHERE inventoryCountKey='inventoryuid' AND gameId={gameId}";
+                    Assert.Equal(added[^1].UniqueId, Convert.ToInt64(q.ExecuteScalar()));
+                }
+
+                Assert.NotNull(ed.Remove(host, gameId, toolSlots[0]));
+                Assert.Null(ed.Remove(host, gameId, toolSlots[0]));
+                Assert.Equal(before.Count + 3, ed.Inventory(host, gameId).Count);
+
+                // Больше 50 слотов не выдаётся: игра удалила бы лишнее при загрузке
+                Assert.Throws<InvalidOperationException>(() => ed.Give(host, gameId, tool, 60));
+                Assert.Equal(before.Count + 3, ed.Inventory(host, gameId).Count);
+            }
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(dir, true);
+        }
+    }
+}
+
 public class BackupTests
 {
     [Fact]

@@ -1,4 +1,4 @@
-# CardLife Revival
+﻿# CardLife Revival
 
 Неофициальное восстановление **CardLife: Cardboard Survival** (Freejam, 2019) после закрытия онлайн-сервисов
 в январе 2025 года. Игра снова запускается без серверов Freejam: одиночная игра, сохранения, моды и
@@ -132,6 +132,22 @@ dotnet run --project src\CardLife.Tools -- inventory [--lang English]   # инв
 dotnet run --project src\CardLife.Tools -- backups | restore <N>
 dotnet run --project src\CardLife.Tools -- sql <база> "SELECT ..."      # только чтение
 ```
+
+### Редактор инвентаря
+
+Игра должна быть закрыта. Перед каждой правкой база копируется в `Backups\…\<время>-before-edit.db`
+(вернуть: `backups`, затем `restore <N>`).
+```powershell
+dotnet run --project src\CardLife.Tools -- items кирка                       # найти предмет (название, ключ или хэш)
+dotnet run --project src\CardLife.Tools -- give "Деревянная кирка" 1         # хосту мира
+dotnet run --project src\CardLife.Tools -- give Песок 150                    # 150 единиц, как в игре: стопки по 99
+dotnet run --project src\CardLife.Tools -- remove 3                          # убрать предмет из слота 3
+dotnet run --project src\CardLife.Tools -- inventory                         # что получилось
+```
+Опции: `--player <PublicID>` — выдать гостю (список игроков печатает `inventory`), `--game N` — если в базе
+несколько миров, `--datadir <папка>` — для отдельной папки данных. Слоты: 0–9 панель, 10–49 рюкзак.
+Предметы кладутся только в свободные слоты: если места не хватает, редактор откажется (игра при загрузке
+удалила бы предметы, которым не нашлось слота). Выданные инструменты имеют полную прочность.
 
 ### Прототип на Godot
 
