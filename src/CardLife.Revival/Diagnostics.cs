@@ -51,12 +51,16 @@ namespace CardLife.Revival
             _next = Time.realtimeSinceStartup + 5f;
             var sb = new StringBuilder("Snapshot:");
             var cam = Camera.main;
-            sb.Append(cam != null ? $" camera={cam.transform.position}" : " camera=none");
+            sb.Append(cam != null ? $" camera={cam.transform.position} fov={cam.fieldOfView:F1}" : " camera=none");
+            foreach (var c in Camera.allCameras) sb.Append($" [{c.name} fov={c.fieldOfView:F1} depth={c.depth}]");
+            sb.Append($" fps={1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f):F0} target={Application.targetFrameRate} shadows={QualitySettings.shadowDistance:F0}");
             foreach (var id in UnityEngine.Object.FindObjectsOfType<NetworkIdentity>())
             {
                 if (!id.gameObject.name.StartsWith("PC_offline")) continue;
                 sb.Append($" | {id.gameObject.name} netId={id.netId.Value} local={id.isLocalPlayer} auth={id.hasAuthority} pos={id.transform.position} tag={id.gameObject.tag}");
             }
+            var artTools = HarmonyLib.AccessTools.TypeByName("TEMP_ArtDebugTools");
+            if (artTools != null && UnityEngine.Object.FindObjectOfType(artTools) != null) sb.Append(" TEMP_ArtDebugTools=present");
             Plugin.Log.LogInfo(sb.ToString());
         }
     }

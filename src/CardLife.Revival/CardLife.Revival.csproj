@@ -40,6 +40,10 @@
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedPath)UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.Networking"><HintPath>$(ManagedPath)UnityEngine.Networking.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UNETModule"><HintPath>$(ManagedPath)UnityEngine.UNETModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(ManagedPath)UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(ManagedPath)UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedPath)UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Mono.Data.Sqlite"><HintPath>$(ManagedPath)Mono.Data.Sqlite.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Svelto.Common"><HintPath>$(ManagedPath)Svelto.Common.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 

@@ -20,6 +20,7 @@ namespace CardLife.Revival
         public const string Version = "0.1.0";
 
         internal static ManualLogSource Log;
+        internal static Plugin Instance;
         internal static bool IsServer;
 
         // [Offline]
@@ -45,6 +46,35 @@ namespace CardLife.Revival
         internal static ConfigEntry<string> LanJoinHost;
         internal static ConfigEntry<bool> LanRemoteWorldData;
 
+        // [Graphics]
+        internal static ConfigEntry<bool> FovFromSettings;
+        internal static ConfigEntry<int> FieldOfView;
+        internal static ConfigEntry<int> FrameRateLimit;
+        internal static ConfigEntry<float> UiScale;
+        internal static ConfigEntry<float> ShadowDistance;
+        internal static ConfigEntry<float> LodBias;
+
+        // [Saves]
+        internal static ConfigEntry<bool> BackupEnabled;
+        internal static ConfigEntry<int> BackupIntervalMinutes;
+        internal static ConfigEntry<int> BackupKeep;
+        internal static ConfigEntry<KeyboardShortcut> BackupHotkey;
+
+        // [World]
+        internal static ConfigEntry<bool> WorldSettingsEnabled;
+        internal static ConfigEntry<KeyboardShortcut> WorldHotkey;
+        internal static ConfigEntry<int> DayLengthMinutes;
+        internal static ConfigEntry<int> NightLengthMinutes;
+        internal static ConfigEntry<float> HungerRate;
+        internal static ConfigEntry<float> CreatureDamage;
+        internal static ConfigEntry<float> CreatureHealth;
+        internal static ConfigEntry<float> PlayerDamage;
+        internal static ConfigEntry<float> GatherSpeed;
+
+        // [Console]
+        internal static ConfigEntry<bool> ConsoleEnabled;
+        internal static ConfigEntry<KeyboardShortcut> ConsoleHotkey;
+
         // [Debug]
         internal static ConfigEntry<bool> DebugLog;
 
@@ -56,8 +86,13 @@ namespace CardLife.Revival
             IsServer = string.Equals(Process.GetCurrentProcess().ProcessName, "CardlifeGameServer", StringComparison.OrdinalIgnoreCase);
             Log.LogInfo($"{Name} {Version} loaded in {(IsServer ? "SERVER" : "CLIENT")} process");
 
+            Instance = this;
             BindConfig();
+            // Ползунки окна настроек меняют значения каждый кадр: сохраняем файл только кнопкой.
+            Config.SaveOnConfigSet = false;
+            Config.Save();
             Diagnostics.Init(IsServer);
+            WorldSettings.Init();
 
             if (!IsServer)
                 DoorstopEnv.ClearForChildProcesses();
@@ -82,7 +117,16 @@ namespace CardLife.Revival
                 if (IsServer) WorldDataProxy.TickServer();
                 else { LanClient.Tick(); WorldDataProxy.TickClient(); }
             }
+            if (!IsServer) { GraphicsTweaks.Tick(); DevConsole.Tick(); WorldSettings.Tick(); }
+            SaveBackups.Tick();
             Diagnostics.Tick();
+        }
+
+        private void OnApplicationQuit() => SaveBackups.OnQuit();
+
+        private void OnGUI()
+        {
+            if (!IsServer) WorldSettings.OnGUI();
         }
 
         private void BindConfig()
@@ -123,6 +167,52 @@ namespace CardLife.Revival
             LanRemoteWorldData = Config.Bind("LAN", "RemoteWorldData", true,
                 "Гость: изменённый ландшафт и постройки читать с сервера хоста по сети, а не из своей OffLineDB " +
                 "(нужно, когда хост на другой машине). Выключено: как в оригинале, из локальной базы.");
+
+            FovFromSettings = Config.Bind("Graphics", "FovFromSettings", true,
+                "Применять ползунок «Поле зрения» из настроек игры (в оригинале он ни на что не влиял). " +
+                "Значение считается горизонтальным углом: 90 ≈ исходный вид при 16:9.");
+            FieldOfView = Config.Bind("Graphics", "FieldOfView", 0,
+                "Горизонтальное поле зрения в градусах (40–150), важнее ползунка. 0 = брать из ползунка.");
+            FrameRateLimit = Config.Bind("Graphics", "FrameRateLimit", 0,
+                "Точный лимит кадров (например 144 или 165), важнее выпадающего списка игры; при этом vSync " +
+                "выключается (иначе Unity лимит не соблюдает). 0 = как в игре.");
+            UiScale = Config.Bind("Graphics", "UiScale", 1.0f,
+                "ЭКСПЕРИМЕНТ: масштаб интерфейса (0.5–3.0). 1.0 = как в оригинале. Холсты игры масштабируются " +
+                "по-разному, при значении не 1.0 элементы главного меню могут наезжать друг на друга.");
+            ShadowDistance = Config.Bind("Graphics", "ShadowDistance", 0f,
+                "Дальность теней в метрах, важнее пресета качества. 0 = как в игре.");
+            LodBias = Config.Bind("Graphics", "LodBias", 0f,
+                "LOD bias Unity: больше = детальнее вдали (например 2.0). 0 = как в игре.");
+
+            BackupEnabled = Config.Bind("Saves", "BackupEnabled", true,
+                "Снимки мира (OffLineDB) в %LocalLow%\\CardLife\\CardLife\\Backups: при запуске сервера, " +
+                "по таймеру, при выходе и по клавише.");
+            BackupIntervalMinutes = Config.Bind("Saves", "BackupIntervalMinutes", 15,
+                "Автоснимок каждые N минут игры. 0 = только при запуске, выходе и по клавише.");
+            BackupKeep = Config.Bind("Saves", "BackupKeep", 20,
+                "Сколько последних снимков хранить для каждого мира (старые удаляются).");
+            BackupHotkey = Config.Bind("Saves", "BackupHotkey", new KeyboardShortcut(UnityEngine.KeyCode.F9),
+                "Клавиша ручного снимка (у хоста / в одиночной игре).");
+
+            WorldSettingsEnabled = Config.Bind("World", "Enabled", true,
+                "Генерировать мод Mods\\RevivalWorld из значений ниже (при запуске игры и кнопкой в окне). " +
+                "Мод нужно выбрать в игре при создании или запуске мира.");
+            WorldHotkey = Config.Bind("World", "Hotkey", new KeyboardShortcut(UnityEngine.KeyCode.F11),
+                "Клавиша окна настроек мира.");
+            DayLengthMinutes = Config.Bind("World", "DayLengthMinutes", 0, "Длина дня в минутах. 0 = как в игре (16).");
+            NightLengthMinutes = Config.Bind("World", "NightLengthMinutes", 0, "Длина ночи в минутах. 0 = как в игре (8).");
+            HungerRate = Config.Bind("World", "HungerRate", 1f, "Множитель расхода сытости (0 = голода нет).");
+            CreatureDamage = Config.Bind("World", "CreatureDamage", 1f, "Множитель урона существ.");
+            CreatureHealth = Config.Bind("World", "CreatureHealth", 1f, "Множитель здоровья существ.");
+            PlayerDamage = Config.Bind("World", "PlayerDamage", 1f, "Множитель урона оружия игрока.");
+            GatherSpeed = Config.Bind("World", "GatherSpeed", 1f, "Множитель скорости добычи инструментами.");
+
+            ConsoleEnabled = Config.Bind("Console", "Enabled", true,
+                "Открывать отладочную панель разработчиков (SRDebugger) по клавише. Вкладка Options: режим бога, " +
+                "выдача ресурсов и предметов, перезагрузка данных. Сервер разрешает режим бога только с флагом " +
+                "Dev, выдачу — с Dev или GiveInv: см. [Offline] UserFlags.");
+            ConsoleHotkey = Config.Bind("Console", "Hotkey", new KeyboardShortcut(UnityEngine.KeyCode.F10),
+                "Клавиша панели разработчиков.");
 
             DebugLog = Config.Bind("Debug", "DebugLog", false,
                 "Писать BepInEx\\revival-<client|server>-<pid>.log без буферизации и раз в 5 с снимок персонажей.");

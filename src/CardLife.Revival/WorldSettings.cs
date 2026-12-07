@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using BepInEx;
+using UnityEngine;
+
+namespace CardLife.Revival
+{
+    /// <summary>
+    /// Этап 3: настройки мира поверх штатной системы модов.
+    ///
+    /// Мод в CardLife — папка в Mods\ с JSON-файлами, которые целиком заменяют одноимённые файлы из
+    /// GameData; мод выбирается в игре при создании или запуске мира (Mods\ReadMe.txt). Генератор берёт
+    /// оригинальные файлы из GameData установленной игры, меняет только перечисленные поля и пишет
+    /// папку Mods\RevivalWorld. Поля и их смысл подтверждены кодом сервера:
+    ///   DayNight.LengthOfDay/LengthOfNight — секунды, int (DayNightServerEngine, DayNightClientEngine);
+    ///   HungerPoints.LossPer*              — расход сытости (ServerHungerPointsEngine);
+    ///   CreatureStats.DamageMin/DamageMax  — урон существ (AgentSpawnPointSelectionEngine);
+    ///   CreatureStats.Health               — здоровье существ;
+    ///   WeaponStats.MinDamage/MaxDamage    — урон оружия игрока, int (ServerMeleeDamageEngine,
+    ///                                         ServerProjectileSpawningEngine);
+    ///   ToolStats.BaseTime                 — время добычи инструментом (ToolOperationTimeEngine).
+    /// Количество добычи не меняем: ItemsPerUnit — это и размер единицы ресурса в инвентаре, и
+    /// стоимость построек (InventoryResourceCheckFreeSpaceEngine, ServerStructurePlacementEngine).
+    ///
+    /// Окно настроек — клавиша [World] Hotkey (в главном меню). Гостям LAN нужен тот же мод:
+    /// те же значения в их конфиге или копия папки Mods\RevivalWorld.
+    /// </summary>
+    internal static class WorldSettings
+    {
+        public const string ModName = "RevivalWorld";
+        private const string Marker = "_generated_by_cardlife_revival.txt";
+
+        private static bool _window;
+        private static Rect _rect = new Rect(60, 60, 460, 420);
+        private static string _status = "";
+
+        private struct Edit
+        {
+            public string File;
+            public Regex Field;
+            public Func<double> Factor;  // множитель
+            public Func<double> Absolute; // абсолютное значение (секунды) или NaN
+        }
+
+        private static IEnumerable<Edit> Edits()
+        {
+            yield return Abs("DayNight.json", "LengthOfDay", () => Plugin.DayLengthMinutes.Value * 60.0);
+            yield return Abs("DayNight.json", "LengthOfNight", () => Plugin.NightLengthMinutes.Value * 60.0);
+            yield return Mul("HungerPoints.json", @"LossPer\w+", () => Plugin.HungerRate.Value);
+            yield return Mul("CreatureStats.json", "DamageMin|DamageMax", () => Plugin.CreatureDamage.Value);
+            yield return Mul("CreatureStats.json", "Health", () => Plugin.CreatureHealth.Value);
+            yield return Mul("WeaponStats.json", "MinDamage|MaxDamage", () => Plugin.PlayerDamage.Value);
+            yield return Mul("ToolStats.json", "BaseTime", () => Plugin.GatherSpeed.Value > 0 ? 1.0 / Plugin.GatherSpeed.Value : 1.0);
+        }
+
+        private static Edit Mul(string file, string field, Func<double> f) =>
+            new Edit { File = file, Field = FieldRegex(field), Factor = f, Absolute = () => double.NaN };
+
+        private static Edit Abs(string file, string field, Func<double> a) =>
+            new Edit { File = file, Field = FieldRegex(field), Factor = () => 1.0, Absolute = () => a() > 0 ? a() : double.NaN };
+
+        private static Regex FieldRegex(string field) =>
+            new Regex("(\"(?:" + field + ")\"\\s*:\\s*)(-?\\d+(?:\\.\\d+)?(?:[eE]-?\\d+)?)");
+
+        /// <summary>Клиент, при запуске: пересобрать мод по конфигу.</summary>
+        public static void Init()
+        {
+            if (Plugin.IsServer || !Plugin.WorldSettingsEnabled.Value) return;
+            _status = Generate();
+            Plugin.Log.LogInfo("World settings: " + _status);
+        }
+
+        public static string Generate()
+        {
+            string gameData = Path.Combine(Paths.GameRootPath, "GameData");
+            string modDir = Path.Combine(Path.Combine(Paths.GameRootPath, "Mods"), ModName);
+            try
+            {
+                var byFile = new Dictionary<string, List<Edit>>();
+                foreach (var e in Edits())
+                {
+                    bool changed = !double.IsNaN(e.Absolute()) || Math.Abs(e.Factor() - 1.0) > 1e-6;
+                    if (!changed) continue;
+                    if (!byFile.TryGetValue(e.File, out var list)) byFile[e.File] = list = new List<Edit>();
+                    list.Add(e);
+                }
+
+                // Старую сгенерированную папку удаляем целиком (только свою — по файлу-метке).
+                if (Directory.Exists(modDir))
+                {
+                    if (!File.Exists(Path.Combine(modDir, Marker)))
+                        return $"Mods\\{ModName} exists and was not created by the plugin: not touched";
+                    Directory.Delete(modDir, true);
+                }
+                if (byFile.Count == 0) return "all values are default, mod not created";
+
+                Directory.CreateDirectory(modDir);
+                var summary = new StringBuilder();
+                foreach (var kv in byFile)
+                {
+                    string src = Path.Combine(gameData, kv.Key);
+                    string text = File.ReadAllText(src, Encoding.UTF8);
+                    int count = 0;
+                    foreach (var e in kv.Value)
+                    {
+                        text = e.Field.Replace(text, m =>
+                        {
+                            count++;
+                            string original = m.Groups[2].Value;
+                            double value = double.Parse(original, CultureInfo.InvariantCulture);
+                            double abs = e.Absolute();
+                            double result = double.IsNaN(abs) ? value * e.Factor() : abs;
+                            bool isInt = original.IndexOf('.') < 0 && original.IndexOfAny(new[] { 'e', 'E' }) < 0;
+                            string formatted = isInt
+                                ? Math.Max(value > 0 ? 1 : 0, (long)Math.Round(result)).ToString(CultureInfo.InvariantCulture)
+                                : result.ToString("0.0#####", CultureInfo.InvariantCulture);
+                            return m.Groups[1].Value + formatted;
+                        });
+                    }
+                    File.WriteAllText(Path.Combine(modDir, kv.Key), text, new UTF8Encoding(false));
+                    summary.Append($"{kv.Key} ({count} values) ");
+                }
+                File.WriteAllText(Path.Combine(modDir, Marker),
+                    "Создано плагином CardLife Revival из [World] в BepInEx\\config\\cardlife.revival.cfg.\r\n" +
+                    "Папка пересоздаётся при каждом запуске игры. Выберите мод RevivalWorld при создании или запуске мира.\r\n");
+                return $"Mods\\{ModName}: {summary}";
+            }
+            catch (Exception e)
+            {
+                return "failed: " + e.Message;
+            }
+        }
+
+        // ---------------- окно ----------------
+
+        public static void Tick()
+        {
+            if (!Plugin.WorldSettingsEnabled.Value || Plugin.IsServer) return;
+            if (Plugin.WorldHotkey.Value.IsDown()) _window = !_window;
+        }
+
+        public static void OnGUI()
+        {
+            if (!_window) return;
+            _rect = GUILayout.Window(0x52455657, _rect, DrawWindow, "CardLife Revival — настройки мира");
+        }
+
+        private static void DrawWindow(int id)
+        {
+            GUILayout.Label("Значения пишутся в мод Mods\\" + ModName + ". Выберите его в списке модов при " +
+                            "создании или запуске мира. Уже запущенный мир подхватит изменения после перезапуска.");
+            IntSlider("День, минут (0 = как в игре: 16)", Plugin.DayLengthMinutes, 0, 120);
+            IntSlider("Ночь, минут (0 = как в игре: 8)", Plugin.NightLengthMinutes, 0, 120);
+            FloatSlider("Расход сытости", Plugin.HungerRate, 0f, 5f);
+            FloatSlider("Урон существ", Plugin.CreatureDamage, 0f, 5f);
+            FloatSlider("Здоровье существ", Plugin.CreatureHealth, 0.1f, 5f);
+            FloatSlider("Урон оружия игрока", Plugin.PlayerDamage, 0.1f, 5f);
+            FloatSlider("Скорость добычи", Plugin.GatherSpeed, 0.25f, 5f);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Сохранить и создать мод")) { Plugin.Instance.Config.Save(); _status = Generate(); }
+            if (GUILayout.Button("Сбросить")) { ResetAll(); }
+            if (GUILayout.Button("Закрыть")) _window = false;
+            GUILayout.EndHorizontal();
+            GUILayout.Label(_status);
+            GUI.DragWindow();
+        }
+
+        private static void ResetAll()
+        {
+            Plugin.DayLengthMinutes.Value = 0; Plugin.NightLengthMinutes.Value = 0;
+            Plugin.HungerRate.Value = 1f; Plugin.CreatureDamage.Value = 1f; Plugin.CreatureHealth.Value = 1f;
+            Plugin.PlayerDamage.Value = 1f; Plugin.GatherSpeed.Value = 1f;
+        }
+
+        private static void IntSlider(string label, BepInEx.Configuration.ConfigEntry<int> entry, int min, int max)
+        {
+            GUILayout.Label($"{label}: {entry.Value}");
+            entry.Value = Mathf.RoundToInt(GUILayout.HorizontalSlider(entry.Value, min, max));
+        }
+
+        private static void FloatSlider(string label, BepInEx.Configuration.ConfigEntry<float> entry, float min, float max)
+        {
+            GUILayout.Label($"{label}: ×{entry.Value:0.00}");
+            float v = GUILayout.HorizontalSlider(entry.Value, min, max);
+            entry.Value = Mathf.Round(v * 20f) / 20f; // шаг 0.05
+        }
+    }
+}

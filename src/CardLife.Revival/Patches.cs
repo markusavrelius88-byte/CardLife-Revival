@@ -14,6 +14,11 @@ namespace CardLife.Revival
     {
         public static void ApplyAll(Harmony h)
         {
+            try { GraphicsTweaks.Apply(h); }
+            catch (Exception e) { Plugin.Log.LogError("GraphicsTweaks: " + e); }
+            try { SaveBackups.Apply(h); }
+            catch (Exception e) { Plugin.Log.LogError("SaveBackups: " + e); }
+
             if (Plugin.ForceOfflineMode.Value)
                 Prefix(h, "Game.Utilities.Account.AccountUtility", "IsOffLineModeEnabled", nameof(ReturnTrue));
 

@@ -247,3 +247,62 @@
 - Однократное «Send Error: WrongConnection» в логе сервера при выходе гостя — отправка уже закрытому
   соединению, безвредно.
 - На ru-RU в логе сервера остаются ошибки durability, они были и без LAN (проверено с Enabled=false).
+
+## 2026-12-07 — Этап 3 (QoL)
+
+### Логи
+- log4net уже пишет в `game\Logs\{client,server}.log` (установщик кладёт свои `Log4Net*.config`, этап 2B).
+- Разбор `client.log`: вылетов из управляемого кода нет. Ошибки — при выходе из мира
+  (`EnginesRoot.Dispose`: ResourcePickup*, CharacterResourcePickup), `CreatureAudioEngine.Remove`
+  (KeyNotFound в DataImplementor), `DurabilityGUIEngineClient` (было до плагина). `PersistentAudioListener`
+  «same ID» и NRE в `CameraSettingsEngine` в 06:59/07:08 — следствие бага LAN с двумя локальными
+  персонажами (исправлен). Ошибки сервера «Cannot parse Age» и «values for columns» — до CultureFix.
+
+### Вылеты драйвера NVIDIA (нативный код — варианты, а не догадки)
+- За день 5 дампов в `%TEMP%\CardLife\CardLife\Crashes`, во всех одно и то же: access violation в рабочем
+  потоке `nvwgf2umx.dll` (`NVAPI_Thunk` ← `NVENCODEAPI_Thunk` ← `SetDependencyInfo`), во время загрузки
+  мира (лог обрывается на `VF LoadingBundle terrain_bundle`). Управляемого кода в стеке нет.
+- Варианты: (1) `-force-d3d11-singlethreaded` (аргумент Unity); (2) выключить оверлей / Instant Replay
+  GeForce Experience и захват Meta Quest Link (в стеке NVENC); (3) другой драйвер. Вариант 1 проверяется
+  A/B-тестом загрузок (скрипт в scratchpad, результаты ниже).
+
+### Графика (GraphicsTweaks.cs, [Graphics])
+- **Найден баг оригинала: ползунок «Поле зрения» ни на что не влияет.** `PlayerPrefs "FOV"` (по
+  умолчанию 90) только сохраняется и показывается (`GraphicsValuesLoadSaveEngine`,
+  `GraphicsMenuDisplayEngine`, `GraphicsMenuApplyOnChangeEngine.OnFovChanged`). Камера берёт
+  `NormalFOV=60`/`AimModeFOV=50` из `GameData\CameraStats.json` (`CameraFOVEngine.ChangeFov`, вызывается
+  только при смене прицеливания).
+- Решение: значение ползунка — горизонтальный угол (90° при 16:9 = 58,7° по вертикали ≈ 60 — гипотеза о
+  замысле), подставляется в `CameraStatsData` (прицел — в той же пропорции 50/60) и в камеру `MainCamera`
+  при её появлении. `CameraFOVEngine.Add` для персонажа не вызывается (проверено логом), поэтому камера
+  находится запасным путём. В мире две камеры: `MainCamera` (мир) и `ForegroundCamera` (руки) — вторую
+  не трогаем. `[Graphics] FieldOfView` — фиксированный угол вместо ползунка.
+- Лимит кадров: в игре только 60/120/240/без лимита (`GetCapValue`). `FrameRateLimit` — любое значение;
+  Unity игнорирует `targetFrameRate` при vSync, поэтому vSync при этом выключается (проверено: 225 → 75 FPS).
+- `UiScale` — эксперимент: при 1.3 элементы главного меню наезжают друг на друга (холсты масштабируются
+  по-разному). По умолчанию 1.0. Широкие экраны игра уже обрабатывает сама (`DevTools.Gui.CanvasScalerSetter`:
+  Shrink/Expand по порогу 21:9).
+- `ShadowDistance`, `LodBias` — значения Unity QualitySettings поверх пресета.
+
+### Бэкапы (SaveBackups.cs, [Saves])
+- Отдельного «сохранить» в игре нет: сервер пишет в OffLineDB по ходу игры. Снимок = копия базы под
+  `BEGIN IMMEDIATE` своим соединением Mono.Data.Sqlite. В SQLite игры (3.19.3) нет `VACUUM INTO`, в
+  Mono.Data.Sqlite игры нет `BackupDatabase` (проверено рефлексией).
+- Когда: старт сервера (до загрузки мира), каждые N минут, выход сервера, F9 у хоста. Куда:
+  `%LocalLow%\CardLife\CardLife\Backups\OffLineDB_<id>\<время>-<метка>.db` + `.data`. Ротация: N последних.
+
+### Консоль разработчиков (DevConsole.cs, [Console])
+- В игре остался SRDebugger 1.6.2 (firstpass) с командами `DevTools.ConsoleInterface` / `SROptions`:
+  режим бога, выдача ресурсов/инструментов/оружия/брони/верстаков (`GiveInvRequest`), перезагрузка
+  GameData, скрытие интерфейса. В релизе панель не открывается; F10 открывает вкладку Options.
+- Права проверяет сервер: режим бога — флаг Dev (`GodModeServerEngine`), выдача — Dev или GiveInv на
+  неофициальном сервере (`GiveInvEngine`). Флаги хоста — `[Offline] UserFlags`; гости — None.
+- `TEMP_ArtDebugTools` (F1–F5, F9, F11, F12: полёт камеры, сохранение/возврат позиции F4/F5) — компонент
+  арт-отладки; есть ли он в сценах релиза — не проверено (гипотеза: нет).
+
+### Настройки мира (WorldSettings.cs, [World], окно F11)
+- Генерирует мод `Mods\RevivalWorld` из оригинальных GameData с изменёнными полями (смысл подтверждён кодом):
+  `DayNight.LengthOfDay/LengthOfNight` (секунды, int), `HungerPoints.LossPer*`, `CreatureStats.DamageMin/
+  DamageMax/Health`, `WeaponStats.MinDamage/MaxDamage` (int), `ToolStats.BaseTime` (÷ скорость добычи).
+- Количество добычи не меняем: `ItemsPerUnit` одновременно размер единицы в инвентаре и стоимость построек.
+- Мод выбирается в игре при создании/запуске мира; гостям LAN нужен тот же мод.
