@@ -340,3 +340,31 @@
 - Модели: GameData\ExportedModels — 200 моделей, PNG-контуры + JSON (CraftedParts: name, parent, outlinePath,
   texture, cardType, color, localPosition, localRotation, pixelDensity, verticesZOffset, minUv…).
 - LZ4: игра использует LZ4Sharp (firstpass); формат заголовка ещё не разобран (следующий шаг).
+
+### Этап 4 — Core, утилиты, тесты, прототип клиента (2026-12-07)
+- CardLife.Core:
+  - Json\LenientJson — разбор как у MiniJSON игры (необязательные и лишние запятые);
+  - Data\GameDataSet — слои GameData → ServerGameData → моды, наложение Default и затем записей (по GeneralDataLoader);
+  - Models\ExportedModel — модели и детали;
+  - Saves\SaveDatabase — чтение OffLineDB, LZ4.
+- Сохранения (Requests.Offline.Server.OfflineSaveTerrainRequest, OfflineSaveStructuresRequest):
+  - terrain.binaryData и buildings.outlineData — сырой блок LZ4 (LZ4Sharp) без заголовка;
+  - size / outlineDataSize — длина СЖАТЫХ данных; исходная длина не хранится.
+  - Проверено на реальной базе: 7/7 ячеек распаковываются. Распакованное содержимое ячейки — формат voxelfarm, не разобран.
+- TerrainBuilding.CardygonSerialiser — отдельный формат «кардигонов» (контуры моделей, версия 8):
+  - заголовок ushort version, int uncompressed, int compressed, 4×int 0, затем LZ4;
+  - в таблицах сохранений не используется.
+- GameData:
+  - 4607 записей, 70+ типов, разбираются без ошибок; с модом CreativeMode — 5314 записей.
+  - Типы без "Default" (Recipe, Creature, CardCraftedModel, …) GeneralDataLoader не обрабатывает, у них свои загрузчики.
+- ExportedModels: 200 моделей.
+  - outlinePath бывает с ведущим "\" и смешанными разделителями.
+  - У 6 деталей PC_FK имя файла в JSON не совпадает с диском (Leg_R__mirror_Leg_L ↔ Leg_R__mirror__Leg_L). Эвристика сравнения без "_" находит 2 из 6.
+  - Игра может строить модель из готовых контуров (CraftingToolImporter.BuildModelFromOutline), а не из PNG.
+- Форматы PNG деталей:
+  - (1) картон на белом фоне, синий контур, зелёный крестик — точка опоры;
+  - (2) маска: белое на чёрном, синий пиксель опоры. Текстура детали (`texture`, напр. T_Cardboard_Face_BC) — в ассетах Unity.
+- Прототип CardLife.Client (Godot 4.7.2 .NET, net10.0): детали — плоские карточки, иерархия, позиция и Эйлер Unity (Z→X→Y) с отражением оси Z.
+  - Персонаж PC_FK и медведь отображаются узнаваемо (скриншоты проверены).
+  - Гипотезы: точка опоры = крестик; масштаб = px / pixelDensity; повороты в градусах.
+- Тесты: 12/12 (dotnet test). Тесты на файлах игры работают с копией game\ и с копией базы во временной папке.
