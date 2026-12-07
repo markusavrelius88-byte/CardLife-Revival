@@ -66,3 +66,33 @@
 - **Баг:** ~690 ошибок «Cannot parse Age 1.0 in a numeric value for recipe …» — `RecipeData`
   использует `float.TryParse` с текущей культурой, а система в ru-RU. Решение — инвариантная
   культура из плагина (этап 2/3).
+
+## 2026-12-07 — Этап 1
+
+### Сделано
+- `docs\ARCHITECTURE.md`, `docs\SAVE_FORMAT.md` (схема сгенерирована новым скриптом
+  `tools\Export-SqliteSchema.ps1`).
+
+### Находки
+- IPC клиент → сервер идёт через файлы в общем `%persistentDataPath%` (у клиента и сервера одинаковый
+  `app.info`): `GameServerSettings.json` (`CopySettingsToLocalServerRequest`), `ServerStatus.txt`.
+  `CardlifeGameServer_Data\GameServerSettings.json` имеет приоритет (`GetGameServerSettingsRequestLocal`).
+  Это путь для автономного выделенного сервера.
+- Офлайн-мир один: `GameId = 1` (`HostGameGuiEngine.CreateLocalOfflineGame`).
+- Сетевой протокол: `NetworkDispatcherCode` (218, short) + `ISerializedNetData` → LZ4 → `object[]`
+  → транспорт PUN `RaiseEvent` или UNet msg 1000 + BinaryFormatter.
+- **UNet-офлайн однопользовательский** (6 мест, ARCHITECTURE §4.3): localhost, 1 подключение,
+  playerId = 0 для всех, рассылка только игроку 0, одна личность из `data`.
+- `hgdb` проверяется только в демо-режиме (`MainLevel.SetupModsAndLoadGeneralData`). Алгоритм
+  (`HashcodeUtility.CalculateHashcodeForFolder`) воспроизведён в PowerShell: хэш текущего GameData
+  совпал с `hgdb` (583 json). Сервер сверяет этот хэш с клиентским: у LAN-игроков GameData
+  должна совпадать байт в байт.
+- Photon Chat в офлайне не подключается (`MainLevel`: `if (!_offlineSinglePlayer)`).
+- Флаг `UserFlags.Dev` включает `ConsoleInterface`, режим бога, GiveInv и dev-рецепты. Флаги в
+  офлайне берутся из файла `data`, значит консоль можно включить без патча кода (этап 3).
+- ❓ Баг: `OfflineSaveStructuresRequest` — UPDATE с непривязанным `@data` при `outlineData NOT NULL`.
+- Steam: используются только 4 вызова API. EAC ни на что не влияет без лаунчера и `-EAC`.
+
+### Решения (предложение к этапу 2)
+- HTTP-эмулятор для одиночной игры не нужен. Начинать с BepInEx-плагина (вариант B), затем
+  LAN (C) — через патч UNet-транспорта, а не через онлайн-ветку с Photon.
