@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace CardLife.Core.Saves;
 
@@ -49,6 +49,8 @@ public sealed class PlayerSave
     public float X { get; set; }
     public float Y { get; set; }
     public float Z { get; set; }
+    public double Health { get; set; }
+    public double Hunger { get; set; }
     /// <summary>Слоты по порядку: ключ предмета или null, количество.</summary>
     public List<string?> Items { get; set; } = [];
     public List<int> Counts { get; set; } = [];
