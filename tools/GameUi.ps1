@@ -54,6 +54,28 @@ function Invoke-GameClick([int] $X, [int] $Y) {
   [GameUiNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)  # LEFTUP
 }
 
+# Удерживать левую кнопку мыши (копать, рубить) — курсор там, где его держит игра.
+function Invoke-GameHold([int] $HoldMs = 3000) {
+  $w = Get-GameWindow
+  [void][GameUiNative]::SetForegroundWindow($w.Handle)
+  Start-Sleep -Milliseconds 300
+  [GameUiNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds $HoldMs
+  [GameUiNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+}
+
+# Относительное движение мыши (поворот камеры) шагами, чтобы игра успела его прочитать.
+function Move-GameMouse([int] $Dx, [int] $Dy, [int] $Steps = 10) {
+  $w = Get-GameWindow
+  [void][GameUiNative]::SetForegroundWindow($w.Handle)
+  Start-Sleep -Milliseconds 200
+  $sx = [int]($Dx / $Steps); $sy = [int]($Dy / $Steps)
+  for ($i = 0; $i -lt $Steps; $i++) {
+    [GameUiNative]::mouse_event(0x0001, [uint32]($sx -band 0xFFFFFFFF), [uint32]($sy -band 0xFFFFFFFF), 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 20
+  }
+}
+
 function Send-GameKey([byte] $VirtualKey, [int] $HoldMs = 80) {
   $w = Get-GameWindow
   [void][GameUiNative]::SetForegroundWindow($w.Handle)

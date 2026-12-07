@@ -77,6 +77,7 @@ namespace CardLife.Revival
 
         // [Debug]
         internal static ConfigEntry<bool> DebugLog;
+        internal static ConfigEntry<bool> IgnoreUnfocusedInput;
 
         private Harmony _harmony;
 
@@ -101,8 +102,11 @@ namespace CardLife.Revival
                 CultureFix.Apply();
 
             Lan.Init();
+            DataDir.Init();
 
             _harmony = new Harmony(Guid);
+            try { DataDir.Apply(_harmony); }
+            catch (Exception e) { Log.LogError("Data directory override failed: " + e); }
             Patches.ApplyAll(_harmony);
 
             // Профиль второго клиента живёт только в памяти: общий файл data принадлежит хосту.
@@ -117,9 +121,14 @@ namespace CardLife.Revival
                 if (IsServer) WorldDataProxy.TickServer();
                 else { LanClient.Tick(); WorldDataProxy.TickClient(); }
             }
-            if (!IsServer) { GraphicsTweaks.Tick(); DevConsole.Tick(); WorldSettings.Tick(); }
+            if (!IsServer) { InputFocus.Tick(); GraphicsTweaks.Tick(); DevConsole.Tick(); WorldSettings.Tick(); }
             SaveBackups.Tick();
             Diagnostics.Tick();
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsServer) DevConsole.LateTick();
         }
 
         private void OnApplicationQuit() => SaveBackups.OnQuit();
@@ -214,6 +223,9 @@ namespace CardLife.Revival
             ConsoleHotkey = Config.Bind("Console", "Hotkey", new KeyboardShortcut(UnityEngine.KeyCode.F10),
                 "Клавиша панели разработчиков.");
 
+            IgnoreUnfocusedInput = Config.Bind("Fixes", "IgnoreUnfocusedInput", true,
+                "Не принимать клавиатуру и мышь, пока окно игры не активно (в оригинале Rewired читает их и после Alt+Tab; " +
+                "два клиента на одном ПК двигались вместе).");
             DebugLog = Config.Bind("Debug", "DebugLog", false,
                 "Писать BepInEx\\revival-<client|server>-<pid>.log без буферизации и раз в 5 с снимок персонажей.");
         }

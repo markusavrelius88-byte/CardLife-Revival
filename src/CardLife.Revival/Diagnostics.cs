@@ -45,6 +45,30 @@ namespace CardLife.Revival
             Plugin.Log.LogInfo("Debug log enabled: " + string.Join(" ", Environment.GetCommandLineArgs()));
         }
 
+        /// <summary>
+        /// Клиент: живые изменения ландшафта приходят событием terrainStateComponent.onTerrainCellChangedInGame
+        /// (сервер рассылает данные ячеек), применяет их VoxelFarm.Client.TerrainModificationEngineClient.UpdateTerrainCell.
+        /// Пишем строку на каждое такое событие — доказательство, что гость видит раскопки хоста сразу.
+        /// </summary>
+        public static void ApplyPatches(HarmonyLib.Harmony h)
+        {
+            if (!Plugin.DebugLog.Value || Plugin.IsServer) return;
+            var m = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("VoxelFarm.Client.TerrainModificationEngineClient"), "UpdateTerrainCell");
+            if (m != null) h.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(Diagnostics), nameof(TerrainCellPrefix)));
+        }
+
+        private static void TerrainCellPrefix(object[] __args) // TerrainCellData — структура: берём упакованный аргумент
+        {
+            int count = -1;
+            try
+            {
+                var cells = HarmonyLib.Traverse.Create(__args[1]).Field("cells").GetValue() as System.Collections.ICollection;
+                if (cells != null) count = cells.Count;
+            }
+            catch { }
+            Plugin.Log.LogInfo($"Terrain change from server: sender={__args[0]} cells={count}");
+        }
+
         public static void Tick()
         {
             if (!Plugin.DebugLog.Value || Time.realtimeSinceStartup < _next) return;

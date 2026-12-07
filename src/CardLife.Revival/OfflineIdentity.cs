@@ -24,7 +24,9 @@ namespace CardLife.Revival
                 string existingId = store.GetLastLoggedInPlayerId();
                 Guid id = ResolvePlayerId(existingId);
 
-                string name = string.IsNullOrEmpty(Plugin.DisplayName.Value) ? "Player" : Plugin.DisplayName.Value;
+                // Отдельная папка данных (-revival-datadir): своё имя по имени папки, общий конфиг не трогаем.
+                string name = DataDir.Active ? System.IO.Path.GetFileName(DataDir.Override.TrimEnd('/'))
+                    : string.IsNullOrEmpty(Plugin.DisplayName.Value) ? "Player" : Plugin.DisplayName.Value;
                 var flags = (UserFlags)Plugin.UserFlagsValue.Value;
                 var purchases = (Purchases)Plugin.PurchasesValue.Value;
 
@@ -58,6 +60,9 @@ namespace CardLife.Revival
 
         private static Guid ResolvePlayerId(string existingId)
         {
+            if (DataDir.Active)
+                return TryParseGuid(existingId, out var own) ? own : Guid.NewGuid(); // личность папки, не конфига
+
             if (TryParseGuid(Plugin.PlayerId.Value, out var fromConfig))
                 return fromConfig;
 

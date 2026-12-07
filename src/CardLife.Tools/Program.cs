@@ -50,8 +50,20 @@ switch (cmd)
         Console.WriteLine($"Terrain cells: {t.Cells}, decompressed OK: {t.DecompressedOk}, size column matches: {t.SizeMatches}, bytes {t.CompressedBytes} -> {t.RawBytes}");
         break;
     }
+    case "sql":
+    {
+        // Только чтение: база открывается в режиме ReadOnly.
+        using var save = SaveDatabase.OpenReadOnly(args[1]);
+        using var q = save.Connection.CreateCommand();
+        q.CommandText = args[2];
+        using var r = q.ExecuteReader();
+        Console.WriteLine(string.Join(" | ", Enumerable.Range(0, r.FieldCount).Select(r.GetName)));
+        while (r.Read())
+            Console.WriteLine(string.Join(" | ", Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? "NULL" : r.GetValue(i) is byte[] b ? $"<{b.Length} bytes>" : r.GetValue(i).ToString())));
+        break;
+    }
     default:
-        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db]");
+        Console.WriteLine("Usage: CardLife.Tools [--game <dir>] gamedata [--server] [--mods A,B] | get <Type> <Key> | models [--all] | save-info [db] | sql <db> \"<SELECT ...>\"");
         break;
 }
 

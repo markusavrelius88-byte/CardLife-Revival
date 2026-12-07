@@ -18,6 +18,13 @@ namespace CardLife.Revival
             catch (Exception e) { Plugin.Log.LogError("GraphicsTweaks: " + e); }
             try { SaveBackups.Apply(h); }
             catch (Exception e) { Plugin.Log.LogError("SaveBackups: " + e); }
+            if (!Plugin.IsServer)
+            {
+                try { DevConsole.Apply(h); }
+                catch (Exception e) { Plugin.Log.LogError("DevConsole: " + e); }
+            }
+            try { Diagnostics.ApplyPatches(h); }
+            catch (Exception e) { Plugin.Log.LogError("Diagnostics: " + e); }
 
             if (Plugin.ForceOfflineMode.Value)
                 Prefix(h, "Game.Utilities.Account.AccountUtility", "IsOffLineModeEnabled", nameof(ReturnTrue));
