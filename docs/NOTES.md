@@ -572,3 +572,18 @@
   их в слотах 1–3; при запущенной игре кнопки серые; восстановление снимка до выдачи → инвентарь пуст, появился
   before-restore; перенос из этого before-restore → 3 предмета вернулись; удаление кирки. Песочница удалена.
 - README: раздел «Утилиты» (окно + консольные команды), обновлены «Что внутри» и описание `UiScale`.
+
+## 2026-12-07 — ROADMAP C2: пакет для другого игрока
+- `tools/New-FriendPackage.ps1` → `dist\CardLife-Revival-<версия>.zip` (dist в .gitignore): плагин (Release,
+  `DeployToGame=false`), `src/GameFiles/Log4Net*.config`, `tools/package/{Install.ps1, Install.cmd, README.txt}`,
+  `CardLife.Manager` (publish win-x64, framework-dependent — нужен .NET 10 Desktop Runtime). 1,3 МБ.
+- Проверка чистоты: SHA-256 каждого файла пакета против всех dll/exe/json/config/orig/txt/png/assets/resS копии игры
+  (без BepInEx, Logs, Sandbox; Log4Net*.config в копии — уже наши, вместо них сравниваются *.orig) и белый список
+  имён сборок (CardLife., Microsoft., System., SQLitePCLRaw., e_sqlite3, K4os. — MIT-библиотека LZ4 для Core).
+- Install.ps1 — автономный: BepInEx 5.4.23.6 с GitHub и тот же SHA-256, что у `Install-Revival.ps1`; *.orig для
+  конфигов; отказ для `steamapps\common` без `-AllowSteamFolder` (проверка до любой записи; на оригинальной папке
+  не запускался — правило 1, отказ проверен только чтением кода). Скрипты в UTF-8 с BOM: Windows PowerShell 5.1
+  иначе читает кириллицу как ANSI и не разбирает файл.
+- Проверено: свежая robocopy-копия → распаковка → Install.ps1 → `Cardlife.exe -revival-datadir Sandbox/Friend` →
+  новый мир без ошибок входа → `Manager\CardLife.Manager.exe` из пакета видит мир и снимки. Копия удалена.
+- Имя `README.txt` вместо кириллического: Compress-Archive в PS 5.1 может исказить не-ASCII имена в zip.
