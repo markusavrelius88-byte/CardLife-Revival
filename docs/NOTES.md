@@ -615,3 +615,24 @@
 - Проверено снимками: PC_FK — картон на гранях, гофра на торцах (`--debug-edges` подтвердил, что «узор» — торцы:
   тип Craft_Creature_PC_FK_0 нет в CardTypes → Default 0.125, торцы широкие); Tool_Pickaxe — гофра вдоль кромки.
   Нормали и металличность (_BumpMap, _MetallicGlossMap) пока не используются.
+
+## 2026-12-08 — ROADMAP F1–F5: играбельный клиент на Godot
+Цель пользователя — играть с друзьями (у всех CardLife куплена), ускоренный порядок: ядро и сеть сначала.
+- Ландшафт свой (`Core.World`): шум Перлина, поле плотности, Surface Nets, куски 32³, копание шаром; voxelfarm.dll
+  не используется (закрытая сторонняя DLL). Слои и жилы — своя раскладка (гипотеза), ключи — из `Terrain.json`
+  (Drop, TerrainStats, CardType → текстура через CardTypes, как у картона).
+- Время добычи — по коду `Game.Handhelds.ToolOperationTimeEngine.SetOperationTime` (проверено):
+  BaseTime · materialToughness · (оптимально ? OptimumToolMultiplier : NonOptimumToolMultiplier) · множитель возраста;
+  разрешено, если категории пересекаются и `minToolLevel ≤ Level`. Тест: рука по дереву 2.4 с.
+- Флора: Flora → FloraModelParameters.ModelName, FloraDrops; постройки: Structure → CraftableResource.Model;
+  существа: Creature → CreatureStats, CraftableResource.Model, CreatureDrops; еда: Consumable → ConsumableResources →
+  ConsumableStats; голод: HungerPoints/HungerStates; день/ночь: DayNight (960 / 480 с).
+- Гипотезы (по виду, проверить по коду, если понадобится точность): начало координат моделей флоры и построек —
+  точка у земли; буфер пищеварения; скорость игрока 5 м/с при MoveSpeed 2 (существа в том же масштабе);
+  радиус ямы = DigMineRadius × 3.2; поведение и спавн существ — упрощение (CreatureBehaviors/SpawnRules не перенесены).
+- Найденные и исправленные ошибки: габариты моделей по прямоугольнику PNG (а не по контуру) — висящие аватары;
+  RPC без связи не вызываются даже локально — fallback на локальное применение; коллизия нового куска появляется
+  в физике со следующего шага — постановка игрока на землю через 3 кадра; гость терял вещи при выходе (Close рвёт
+  соединение до отправки) — отчёт хосту при каждом изменении инвентаря.
+- Проверка на одном ПК: хост + 2 клиента по 127.0.0.1 (позднее подключение получает правки, вещи гостя
+  восстанавливаются), `--selftest`, `--combat-test`, тесты Core (40).

@@ -177,6 +177,19 @@ dotnet run --project src\CardLife.Tools -- transfer --from <чужой OffLineDB
 Исходный файл только читается. Слоты сохраняются, если свободны; иначе — первый свободный; не хватает места —
 ничего не меняется. Миры должны быть с одинаковыми модами: неизвестный предмет остановит перенос.
 
+## Новый клиент на Godot (ранняя версия)
+
+Свой движок мира поверх данных установленной CardLife (`src/CardLife.Client`, логика — `src/CardLife.Core`):
+свой воксельный ландшафт (копание, слои грунта и камня, руды), флора, предметы, рецепты, постройки, станки,
+существа, голод и день/ночь — из `GameData` игры; модели — `GameData\ExportedModels`, текстуры — экспорт
+AssetRipper. Своя сеть (Godot ENet, UDP 7350): хост хранит мир и вещи гостей. С оригинальной игрой не совместим.
+
+- Запуск из репозитория: `tools\godot\...\Godot_v4.7.2-stable_mono_win64.exe --path src\CardLife.Client` (меню),
+  или с аргументами: `-- --host`, `-- --join IP`, `--name`, `--world`, `--new`, `--seed`, `--selftest`, `--combat-test`.
+- Пакет для друзей: `tools\New-GodotPackage.ps1` → `dist\CardLife-Godot-<версия>.zip` (Godot + наш проект, без
+  файлов игры; у каждого — своя CardLife, `Textures.cmd` один раз, `Play.cmd`).
+- Сохранения: `%APPDATA%\Godot\app_userdata\CardLife.Client (prototype)\worlds\<мир>.json` (+ `.bak1`–`.bak5`).
+- Что своё, а что из игры, — в `docs/ROADMAP.md` (раздел F) и `docs/NOTES.md`.
 ## Сборка из исходников
 
 ```powershell
