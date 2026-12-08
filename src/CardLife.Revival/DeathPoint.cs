@@ -22,7 +22,7 @@ namespace CardLife.Revival
     /// остаются у игрока. Действует на сервере, то есть по настройке хоста (у гостей LAN — тоже по хосту).
     ///
     /// [HUD] DeathMarker: префикс SendRespawnRequest запоминает ту же позицию, что уходит серверу; панель показывает
-    /// расстояние и направление, пока игрок не подойдёт ближе 4 м. Хранится в файле в папке данных игры, чтобы
+    /// расстояние и направление; снимается, когда игрок вернулся ближе 4 м (после того как отходил дальше 8 м). Хранится в файле в папке данных игры, чтобы
     /// пережить перезапуск. Если вещи сохраняются (KeepInventoryOnDeath), метка не нужна и не ставится.
     /// </summary>
     internal static class DeathPoint
@@ -30,6 +30,9 @@ namespace CardLife.Revival
         private const string FileName = "revival-deathpoint.txt";
         private static Vector3? _point;
         private static bool _loaded;
+        // Снимать метку можно только после того, как игрок хоть раз отошёл от неё дальше 8 м: сразу после смерти он ещё стоит
+        // в этой точке (экран смерти), и без этого условия метка снималась бы мгновенно.
+        private static bool _armed;
 
         public static void Apply(Harmony h)
         {
@@ -101,9 +104,9 @@ namespace CardLife.Revival
         }
 
         /// <summary>Для автотеста и для прямого вызова: поставить метку.</summary>
-        public static void Set(Vector3 p)
+        public static void Set(Vector3 p, bool armed = false)
         {
-            _point = p; _loaded = true;
+            _point = p; _loaded = true; _armed = armed;
             try { File.WriteAllText(PathOf(), string.Format(CultureInfo.InvariantCulture, "{0} {1} {2}", p.x, p.y, p.z)); } catch { }
         }
 
@@ -132,7 +135,8 @@ namespace CardLife.Revival
             if (_point == null) return null;
             var d = _point.Value - player;
             float flat = new Vector2(d.x, d.z).magnitude;
-            if (flat < 4f) { Clear(); return null; }
+            if (flat > 8f) _armed = true;
+            if (flat < 4f) { if (_armed) Clear(); return null; }
             float bearing = (Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + 360f) % 360f;
             float rel = (bearing - yaw + 360f) % 360f;
             return $"Вещи после смерти: {Mathf.RoundToInt(flat)} м {Arrows[Mathf.RoundToInt(rel / 45f) % 8]}";

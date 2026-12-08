@@ -88,7 +88,7 @@ namespace CardLife.Revival
             if (p == null) { Log("deathmark: no player"); return; }
             var a = arg.Split(' ');
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            DeathPoint.Set(p.transform.position + new Vector3(float.Parse(a[0], inv), 0f, float.Parse(a[1], inv)));
+            DeathPoint.Set(p.transform.position + new Vector3(float.Parse(a[0], inv), 0f, float.Parse(a[1], inv)), armed: true);
         }
 
         /// <summary>dmgnum N [kill] — число урона в 4 м перед камерой (проверка отрисовки без боя).</summary>

@@ -761,7 +761,7 @@
   при входе в мир (лог сервера), там оригинал выходит по `isDead == false` — пропуск безвреден.
 - **Метка смерти** (`[HUD] DeathMarker`): префикс `SendRespawnRequest`. Первая версия не срабатывала: `FindWithTag("LocalPlayer")`
   к этому моменту пуст, тег уже `DEAD_PLAYER` — берём кэш объекта из `Hud`. Файл `revival-deathpoint.txt` в
-  `Application.persistentDataPath`. Без кровати возрождение в той же точке — метка сразу снимается (ближе 4 м).
+  `Application.persistentDataPath`. Вторая ошибка нашлась на проверке установщика (возрождение в 38 м, строки нет): пока открыт экран смерти, персонаж стоит в точке смерти, и правило «ближе 4 м — снять» срабатывало сразу. Теперь снимается только после того, как игрок отошёл дальше 8 м. Повтор: после «ОЖИТЬ» «Вещи после смерти: 51 м →» (точка восточнее, взгляд на север — верно).
 - **Числа урона** (`[QoL] DamageNumbers`): префикс `Game.UI.WorldHealthBarEngine.OnHealthUpdate(ref BarUpdate)`; источник —
   `ObsoleteAIAgentDamageEngine` (сервер, `FaunaHealthUpdate`, `snapTarget = health`). Урон = прошлое значение − новое.
   Общий помощник `SveltoQuery` (TryQueryEntityView по DEPRECATED_GROUP через рефлексию).
