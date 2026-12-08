@@ -35,7 +35,7 @@
 
 ## 2. Проверка раздела «Что уже известно»
 
-| Утверждение из CLAUDE.md | Статус | Доказательство / уточнение |
+| Исходное утверждение | Статус | Доказательство / уточнение |
 |---|---|---|
 | Версия 1.0.62.02, AppID 920690, ~3,7 ГБ | ✅ | `Version.txt`, `steam_appid.txt`; 3,45 ГиБ ≈ 3,7 ГБ |
 | Unity 2018.3.5f1, Mono, .NET 4.x, без IL2CPP | ✅ | строка `2018.3.5f1` в `globalgamemanagers`; `boot.config: scripting-runtime-version=latest`; нет `GameAssembly.dll`; есть `MonoBleedingEdge\` |

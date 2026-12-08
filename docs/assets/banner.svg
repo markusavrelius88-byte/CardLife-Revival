@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="t d">
+  <title id="t">CardLife Revival</title>
+  <desc id="d">Неофициальный мод: CardLife снова играбельна без серверов Freejam</desc>
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9a06a"/>
+      <stop offset="1" stop-color="#a87c47"/>
+    </linearGradient>
+    <pattern id="flutes" width="18" height="300" patternUnits="userSpaceOnUse">
+      <rect width="18" height="300" fill="none"/>
+      <rect x="0" width="7" height="300" fill="#000" opacity="0.045"/>
+    </pattern>
+    <filter id="rough" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.08 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in="SourceGraphic" mode="multiply"/>
+    </filter>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#3b2510" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="300" rx="18" fill="url(#board)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#flutes)"/>
+  <rect width="1200" height="300" rx="18" fill="#fff" filter="url(#rough)" opacity="0.35"/>
+
+  <!-- торн-край сверху и снизу -->
+  <path d="M0 28 L60 22 L130 30 L210 21 L290 29 L380 20 L470 28 L560 22 L650 30 L740 21 L830 28 L920 20 L1010 29 L1100 22 L1200 27 L1200 0 L0 0 Z" fill="#8a6234" opacity="0.55"/>
+  <path d="M0 272 L70 279 L150 270 L240 280 L330 271 L420 279 L510 270 L600 278 L690 271 L780 280 L870 270 L960 279 L1050 271 L1140 278 L1200 273 L1200 300 L0 300 Z" fill="#8a6234" opacity="0.55"/>
+
+  <!-- скотч -->
+  <rect x="70" y="14" width="150" height="40" rx="3" fill="#f3e7c6" opacity="0.75" transform="rotate(-8 145 34)"/>
+  <rect x="985" y="246" width="150" height="40" rx="3" fill="#f3e7c6" opacity="0.75" transform="rotate(-6 1060 266)"/>
+
+  <!-- значок: коробка -->
+  <g transform="translate(118 92)" filter="url(#shadow)">
+    <path d="M58 0 L116 28 L58 56 L0 28 Z" fill="#e2c08c" stroke="#5a3a1a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M0 28 L58 56 L58 122 L0 94 Z" fill="#b8874d" stroke="#5a3a1a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M116 28 L58 56 L58 122 L116 94 Z" fill="#9c6f3b" stroke="#5a3a1a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M29 14 L87 42" stroke="#f3e7c6" stroke-width="10" opacity="0.8"/>
+    <path d="M70 80 l10 10 l22 -26" fill="none" stroke="#2f7d32" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g font-family="'Segoe UI', 'Trebuchet MS', 'DejaVu Sans', Arial, sans-serif" filter="url(#shadow)">
+    <text x="290" y="150" font-size="86" font-weight="800" fill="#3b2510" letter-spacing="1">CardLife <tspan fill="#f7efe0">Revival</tspan></text>
+    <text x="294" y="200" font-size="27" font-weight="600" fill="#4a2f14">Снова играбельна без серверов Freejam</text>
+    <text x="294" y="238" font-size="21" fill="#5a3a1a">одиночная игра · кооператив по LAN · исправления · графика · QoL</text>
+  </g>
+</svg>

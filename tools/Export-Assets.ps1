@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Экспорт ассетов установленной игры (текстуры, материалы) в проект Unity через AssetRipper — для прототипа Godot.
+  Экспорт ассетов установленной игры (текстуры, материалы) в проект Unity через AssetRipper — для изучения материалов и моделей.
 .DESCRIPTION
   AssetRipper 2.0.0 скачивается с github.com/AssetRipper (SHA-256 из релиза) в tools\assetripper\, запускается
   без окна (--headless) на локальном порту, загружает папку игры и экспортирует «Unity project» в extracted\assetripper

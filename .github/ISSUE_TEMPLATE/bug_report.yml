@@ -1,0 +1,45 @@
+name: Ошибка
+description: Что-то не работает или игра вылетает
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что сообщаете! Лог очень помогает: он лежит в папке игры, `BepInEx\LogOutput.log`.
+        Если включить `[Debug] DebugLog = true` в `BepInEx\config\cardlife.revival.cfg`, лог будет подробнее.
+  - type: input
+    id: version
+    attributes:
+      label: Версия мода
+      description: Видна в установщике и в первой строке LogOutput.log («CardLife Revival X.Y.Z loaded»)
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Режим
+      options:
+        - Одиночная игра
+        - Кооператив — я хост
+        - Кооператив — я гость
+        - Главное меню / запуск
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Что делали, что ожидали увидеть и что случилось на самом деле
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Лог
+      description: Перетащите сюда файл `BepInEx\LogOutput.log` или вставьте его конец
+  - type: input
+    id: system
+    attributes:
+      label: Система
+      placeholder: "Windows 11, NVIDIA RTX 3060"

@@ -330,8 +330,7 @@
   и с клавишами плагина не конфликтуют.
 
 ## 2026-12-07 — Этап 4 (начало)
-- Решения пользователя: Core + прототип Godot; пакеты Microsoft.Data.Sqlite, xunit, K4os.Compression.LZ4 разрешены;
-  Godot 4.7.2 .NET скачан в tools\godot (SHA512 сверен с SHA512-SUMS.txt релиза), в .gitignore.
+- Решения пользователя: Core; пакеты Microsoft.Data.Sqlite, xunit, K4os.Compression.LZ4 разрешены;
 - Создано решение CardLife.sln: src\CardLife.Core, src\CardLife.Tools, tests\CardLife.Core.Tests (пока пустые).
 - Формат GameData (Requests.Local.LoadGameDataRequest, Game.DataLoader.GeneralDataLoader): файл — словарь
   ключ → {Type, Description?, Data}; разбор MiniJSON (запятые не обязательны). Слои: GameData, ServerGameData
@@ -364,9 +363,6 @@
 - Форматы PNG деталей:
   - (1) картон на белом фоне, синий контур, зелёный крестик — точка опоры;
   - (2) маска: белое на чёрном, синий пиксель опоры. Текстура детали (`texture`, напр. T_Cardboard_Face_BC) — в ассетах Unity.
-- Прототип CardLife.Client (Godot 4.7.2 .NET, net10.0): детали — плоские карточки, иерархия, позиция и Эйлер Unity (Z→X→Y) с отражением оси Z.
-  - Персонаж PC_FK и медведь отображаются узнаваемо (скриншоты проверены).
-  - Гипотезы: точка опоры = крестик; масштаб = px / pixelDensity; повороты в градусах.
 - Тесты: 12/12 (dotnet test). Тесты на файлах игры работают с копией game\ и с копией базы во временной папке.
 
 ## 2026-12-07 — Этап 5 (проверка и документация)
@@ -460,31 +456,6 @@
   месте, счётчик 4. Тест на копии реального сохранения (выдача, счётчик, удаление, отказ при 60 слотах). Тесты 21/21.
 - Ещё один вылет драйвера при создании мира (ntdll 0xc0000005), повтор прошёл.
 - Не проверено: выдача гостю (`--player`) в игре, предметы в слоты экипировки (редактор их не трогает).
-
-## 2026-12-07 — Этап 4: картон с толщиной в прототипе Godot
-- Импорт детали в игре (`Game.Crafting.CraftingToolImporter`, `CraftingToolImporterThreadSafe`):
-  - PNG двух видов: 1106 масок (угол чёрный; синий (0,0,255) — опора, FindPivot) и 46 «старого формата»
-    (угол alpha 254; TryConvertTexture: alpha 254/пурпурный — снаружи, зелёный (0,255,0) — опора); ещё 11 PNG —
-    billboard-картинки растений. Опора — центр рамки пикселей-меток, от нижнего края; без меток — центр картинки.
-  - Контур: OpenCV findContours(RETR_TREE, CHAIN_APPROX_SIMPLE) + approxPolyDP(1.5, closed); несколько внешних
-    контуров → "More than one outline found!", берётся первый.
-  - Координаты (ConvertCvPixelToVector2): x = −(px − pivotX)/pixelDensity, y = (H − py − pivotY)/pixelDensity —
-    **ось X зеркальна**, прототип раньше рисовал детали отражёнными.
-  - Толщина: CardTypes.json, тип "Card", поле Thickness по cardType детали (нет ключа → Default 0.125);
-    грани на ±Thickness/2, затем z += verticesZOffset.
-  - minVertex/maxVertex — рамка вершин в пространстве UV: x *= −1, поворот на −uvAngleOffset° (AngleAxis)
-    (CreateUvsFromCraftedPart).
-- Core: `Models\CardShape.cs` (маска и опора по правилам игры, трассировка контуров по краям пикселей, Дуглас — Пекер
-  1.5 px, перевод координат, рамка в UV-пространстве), `CardTypes.Thickness`; ModelPart.MinVertex/MaxVertex/UvAngleOffset.
-- Клиент: деталь — ArrayMesh: лицевая и задняя грани (прямоугольник с вырезом по маске) + боковые стенки по
-  контурам (внешний и дыры). Режим `--verify`.
-- Сверка с игрой по всем 1716 деталям с рамкой: медиана 0.8 px, 90% — 1.3 px, ≤3 px у 92.7%. Без зеркала по X —
-  90% = 55 px: знак X подтверждён. Выбросы (TreeOak_A/Branch_E 512 px, Age01HeavyHead/Helmet_Front 216 px и др.,
-  ~7%) — гипотеза: несколько внешних контуров (игра берёт первый) или PNG изменён после экспорта; проверить по
-  числу контуров у этих деталей.
-- Снимки PC_FK, Bear_Static, TreeOak_A, Tool_Pickaxe — объём читается; тесты Core 28/28.
-- Не сделано: текстуры (ассеты Unity — нужен AssetRipper), вставки (ImportInsets), отражённые детали (__mirror),
-  LOD, анимации.
 
 ## 2026-12-07 — Этап 4: зеркальные детали, вставки, выбросы сверки
 - `__mirror`: в готовых моделях у зеркальной детали свой PNG — уже отражённая картинка исходной
@@ -588,58 +559,7 @@
   новый мир без ошибок входа → `Manager\CardLife.Manager.exe` из пакета видит мир и снимки. Копия удалена.
 - Имя `README.txt` вместо кириллического: Compress-Archive в PS 5.1 может исказить не-ASCII имена в zip.
 
-## 2026-12-07 — ROADMAP D1: текстуры картона в прототипе Godot
-- AssetRipper 2.0.0 (github.com/AssetRipper, релиз 2026-08-24), `AssetRipper_win_x64.zip`, SHA-256
-  `9a7ef0e7…1baf7` — совпал с `digest` релиза. `tools/Export-Assets.ps1`: `--headless --port`, POST `/LoadFolder`
-  и `/Export/UnityProject` (форма `Path`, ответ 302), готовность — по строкам лога «Finished processing assets» /
-  «Finished post-export». Экспорт копии игры: 13 412 ассетов, ~2 ГБ, ~70 с, в `extracted\assetripper` (вне git).
-- Материалы деталей — код игры: `CraftingUtility.SetRendererMaterial` ставит `{ cardData.faceMaterial,
-  cardData.edgeMaterial }`, `CardData.faceMaterial => Resources.Load<Material>(FaceMaterialName)`; индекс
-  материала по имени детали `_MatA/_TrimA` → 0, `_MatB` → 1… из ресурсов рецепта (`GetCardData`).
-  Отсюда ошибка B1 «Could not find renderer material» для `Pickaxe_Handle_MatB__drawn`: `_MatB` = индекс 1, а
-  ресурс у выданной кирки один — ошибка оригинала, безвредна (деталь остаётся с прежним материалом).
-- Default: `Materials/Card/M_AFlute_Face` (Standard: `_MainTex` T_Cardboard_Face_BC 1024², `_BumpMap` …_N,
-  `_MetallicGlossMap` …_M) и `M_AFlute_Edge` (свой шейдер; T_Cardboard_Edge_BC 1024×128 — гофра).
-  Из 170 материалов CardTypes.json 153 дают текстуру: 6 материалов руд (Carborundum, Mythril, Protonium) в
-  ресурсах игры нет, у 5 пустой `_MainTex`, у 6 кристаллов шейдер без `_MainTex`.
-- UV (`CraftingToolImporterThreadSafe`): торец `u = Σ длина · 0.125 / (2·полутолщина)`, `v` 0 у −h и 1 у +h;
-  лицевые грани `CreateUvsFromCraftedPart`: x·−1, поворот −uvAngleOffset, `minUv + (v − minVertex)·|ΔUv|/|ΔVertex|`.
-  Полутолщина в меше = `CardData.Thickness · 0.5` (`CraftingToolImporter.CreateMesh`).
-- Core: `UnityMaterials` (Resources-путь → .mat → guid → файл по .meta, кеш `guid-index.tsv`),
-  `CardTypes.Materials`. Исправлено: `GameDataSet.Get(type, "Default")` возвращал null (Default не входит в
-  Resolved), из-за чего `SaveEditor` брал лимит стопки 99 из запасного значения, а не из CharacterBaseStats
-  (совпадало случайно; с модом разошлось бы). Теперь Default — наложение записей Default по слоям.
-- Гипотеза: у части моделей (PC_FK) minVertex/maxVertex не сохранены (у игры масштаб UV был бы бесконечным);
-  прототип берёт рамку CardShape.UvBounds (совпадает с сохранённой у ~93% деталей). Проверить сравнением
-  со снимком персонажа в игре.
-- Проверено снимками: PC_FK — картон на гранях, гофра на торцах (`--debug-edges` подтвердил, что «узор» — торцы:
-  тип Craft_Creature_PC_FK_0 нет в CardTypes → Default 0.125, торцы широкие); Tool_Pickaxe — гофра вдоль кромки.
-  Нормали и металличность (_BumpMap, _MetallicGlossMap) пока не используются.
-
-## 2026-12-08 — ROADMAP F1–F5: играбельный клиент на Godot
-Цель пользователя — играть с друзьями (у всех CardLife куплена), ускоренный порядок: ядро и сеть сначала.
-- Ландшафт свой (`Core.World`): шум Перлина, поле плотности, Surface Nets, куски 32³, копание шаром; voxelfarm.dll
-  не используется (закрытая сторонняя DLL). Слои и жилы — своя раскладка (гипотеза), ключи — из `Terrain.json`
-  (Drop, TerrainStats, CardType → текстура через CardTypes, как у картона).
-- Время добычи — по коду `Game.Handhelds.ToolOperationTimeEngine.SetOperationTime` (проверено):
-  BaseTime · materialToughness · (оптимально ? OptimumToolMultiplier : NonOptimumToolMultiplier) · множитель возраста;
-  разрешено, если категории пересекаются и `minToolLevel ≤ Level`. Тест: рука по дереву 2.4 с.
-- Флора: Flora → FloraModelParameters.ModelName, FloraDrops; постройки: Structure → CraftableResource.Model;
-  существа: Creature → CreatureStats, CraftableResource.Model, CreatureDrops; еда: Consumable → ConsumableResources →
-  ConsumableStats; голод: HungerPoints/HungerStates; день/ночь: DayNight (960 / 480 с).
-- Гипотезы (по виду, проверить по коду, если понадобится точность): начало координат моделей флоры и построек —
-  точка у земли; буфер пищеварения; скорость игрока 5 м/с при MoveSpeed 2 (существа в том же масштабе);
-  радиус ямы = DigMineRadius × 3.2; поведение и спавн существ — упрощение (CreatureBehaviors/SpawnRules не перенесены).
-- Найденные и исправленные ошибки: габариты моделей по прямоугольнику PNG (а не по контуру) — висящие аватары;
-  RPC без связи не вызываются даже локально — fallback на локальное применение; коллизия нового куска появляется
-  в физике со следующего шага — постановка игрока на землю через 3 кадра; гость терял вещи при выходе (Close рвёт
-  соединение до отправки) — отчёт хосту при каждом изменении инвентаря.
-- Проверка на одном ПК: хост + 2 клиента по 127.0.0.1 (позднее подключение получает правки, вещи гостя
-  восстанавливаются), `--selftest`, `--combat-test`, тесты Core (40).
-
 ## 2026-12-08 — плагин 0.2.0: оптимизация и новые QoL
-Решение: точная копия игры на Godot не делается (это воссоздание чужой игры); оригинал играбелен с плагином,
-дальше развиваем плагин. Godot-клиент остаётся отдельным прототипом.
 - Оптимизация. `Plugin.Update`: каждая функция в своём try/catch (`Safe`), ошибка одной не останавливает остальные,
   в лог — один раз. `GraphicsTweaks`: масштаб UI — постфикс `CanvasScaler.OnEnable` + пересчёт по `UiScale.SettingChanged`
   вместо `FindObjectsOfType<CanvasScaler>` раз в секунду; `Camera.main` (поиск по тегу) — раз в 30 кадров;

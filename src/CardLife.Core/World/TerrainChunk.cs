@@ -194,8 +194,8 @@ public sealed class TerrainChunk
                         int c3 = vertexOf[CellIdx(x - wx, y - wy, z - wz)];
                         if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) continue;
                         // Порядок обхода: лицевая сторона — к воздуху. Направление ребра от земли к воздуху задаёт
-                        // нормаль; выбираем обход так, чтобы cross(b−a, c−a) смотрел против неё (у Godot лицевая
-                        // сторона — обход по часовой стрелке, если смотреть на неё).
+                        // нормаль; выбираем обход так, чтобы cross(b−a, c−a) смотрел против неё (лицевой считается
+                        // сторона с обходом по часовой стрелке, если смотреть на неё).
                         var normal = new Vector3(ex, ey, ez) * (inside ? 1 : -1);
                         var p0 = mesh.Positions[c0]; var p1 = mesh.Positions[c1]; var p2 = mesh.Positions[c2];
                         bool flip = Vector3.Dot(Vector3.Cross(p1 - p0, p2 - p0), normal) > 0;
