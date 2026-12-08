@@ -180,7 +180,7 @@ CardlifeGameServer.exe ──► тот же BepInEx и плагин ◄──�
 | **[`annotated-source`](../../tree/annotated-source)** | **Тот же код с подробными комментариями** к каждому классу, патчу и неочевидному месту: какой метод игры патчится, почему, как это проверено |
 
 Код в обеих ветках одинаковый: комментарии удалены автоматически (Roslyn), и IL собранного плагина совпадает построчно
-(24 415 строк IL в 0.7.0, проверено `ilspycmd -il`; порядок выпуска — `tools/Strip-Comments.ps1`). Чтобы разобраться в моде:
+(24 433 строки IL в 0.7.0, проверено `ilspycmd -il`; порядок выпуска — `tools/Strip-Comments.ps1`). Чтобы разобраться в моде:
 1. Прочитайте [docs/MOD_INTERNALS.md](docs/MOD_INTERNALS.md): по разделу на модуль.
 2. Откройте нужный файл в ветке `annotated-source`, например
    [`src/CardLife.Revival/OfflineIdentity.cs`](../../blob/annotated-source/src/CardLife.Revival/OfflineIdentity.cs).

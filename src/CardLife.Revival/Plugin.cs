@@ -296,7 +296,7 @@ namespace CardLife.Revival
             HudCoordinates = Config.Bind("HUD", "Coordinates", true, "Координаты и направление взгляда.");
             HudHunger = Config.Bind("HUD", "Hunger", true, "Сытость числом (у здоровья и выносливости число есть в игре).");
             HudClock = Config.Bind("HUD", "Clock", false, "Реальное время.");
-            HudDeathMarker = Config.Bind("HUD", "DeathMarker", true, "После смерти — расстояние и направление до ящика с вещами (пока не подойдёте ближе 4 м).");
+            HudDeathMarker = Config.Bind("HUD", "DeathMarker", true, "После смерти — расстояние и направление до ящика с вещами (исчезает, когда вы вернётесь к ящику).");
             DamageNumbers = Config.Bind("QoL", "DamageNumbers", true, "Всплывающие числа урона над существами.");
             KeepInventoryOnDeath = Config.Bind("World", "KeepInventoryOnDeath", false, "Не выбрасывать вещи в ящик при смерти — инвентарь и надетое остаются у игрока. Действует по настройке хоста (сервера).");
 
