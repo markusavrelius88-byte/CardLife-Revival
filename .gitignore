@@ -1,4 +1,4 @@
-# Код и ассеты Freejam не попадают в репозиторий (CLAUDE.md, правило 3)
+# Код и ассеты Freejam не попадают в репозиторий
 /game/
 /decompiled/
 *.dll
@@ -22,10 +22,6 @@ obj/
 *.bytes
 *.log
 /captures/
-
-# Godot (скачивается локально)
-/tools/godot/
-.godot/
 
 /verify-clean/
 

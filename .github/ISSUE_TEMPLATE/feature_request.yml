@@ -1,0 +1,16 @@
+name: Идея
+description: Предложить улучшение или новую функцию
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что хочется
+      description: Опишите, что должно появиться или измениться в игре
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Зачем
+      description: Какую проблему это решает или почему так будет удобнее
