@@ -14,6 +14,7 @@ namespace CardLife.Installer
         private readonly Button _install = new Button { Text = "Установить", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
         private readonly Button _uninstall = new Button { Text = "Удалить", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
         private readonly Button _play = new Button { Text = "Запустить игру", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
+        private readonly Button _steam = new Button { Text = "Запуск из Steam…", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
 
         public SetupForm(string path)
         {
@@ -55,13 +56,14 @@ namespace CardLife.Installer
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
             var close = new Button { Text = "Закрыть", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
             close.Click += (s, e) => Close();
-            buttons.Controls.AddRange(new Control[] { close, _play, _uninstall, _install });
+            buttons.Controls.AddRange(new Control[] { close, _play, _steam, _uninstall, _install });
             layout.Controls.Add(buttons);
             Controls.Add(layout);
 
             _install.Click += (s, e) => Run(true);
             _uninstall.Click += (s, e) => Run(false);
             _play.Click += (s, e) => { try { Process.Start(new ProcessStartInfo(Path.Combine(_path.Text.Trim().Trim('"'), "Cardlife.exe")) { WorkingDirectory = _path.Text.Trim().Trim('"'), UseShellExecute = true }); } catch (Exception ex) { Log(ex.Message); } };
+            _steam.Click += (s, e) => SteamLaunchOptions();
             _path.TextChanged += (s, e) => Refresh2();
 
             _path.Text = path ?? SteamLocator.FindGame() ?? "";
@@ -82,6 +84,7 @@ namespace CardLife.Installer
             _install.Enabled = ok;
             _uninstall.Enabled = ok && inst.IsInstalled;
             _play.Enabled = ok;
+            _steam.Enabled = ok;
             if (!ok) { _status.Text = "Папка игры не выбрана."; _status.ForeColor = Color.Firebrick; return; }
             _status.ForeColor = SystemColors.ControlText;
             if (inst.IsInstalled)
@@ -117,6 +120,20 @@ namespace CardLife.Installer
             }
             catch (Exception e) { Log("Ошибка: " + e.Message); MessageBox.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             finally { UseWaitCursor = false; Refresh2(); }
+        }
+
+        private void SteamLaunchOptions()
+        {
+            string line = SteamLocator.LaunchOptionsFor(_path.Text.Trim().Trim('"'));
+            try { Clipboard.SetText(line); } catch { }
+            Log("Параметры запуска для Steam (скопированы в буфер): " + line);
+            MessageBox.Show(this,
+                "Кнопка «Играть» в Steam запускает launcher.exe (EasyAntiCheat). После закрытия Freejam он может не запуститься или потребовать установки службы EAC.\n\n" +
+                "Чтобы Steam запускал игру напрямую, с модом:\n" +
+                "1. Steam → Библиотека → CardLife → правый клик → Свойства.\n" +
+                "2. Общие → Параметры запуска → вставьте (Ctrl+V):\n\n" + line + "\n\n" +
+                "Строка уже скопирована в буфер обмена. Чтобы вернуть как было, очистите это поле.",
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void Log(string s) => _log.AppendText(s + Environment.NewLine);

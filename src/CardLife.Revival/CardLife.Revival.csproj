@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>CardLife.Revival</AssemblyName>
     <RootNamespace>CardLife.Revival</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);CS0618</NoWarn>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

@@ -12,7 +12,7 @@ namespace CardLife.Revival
     {
         public const string Guid = "cardlife.revival";
         public const string Name = "CardLife Revival";
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -78,6 +78,7 @@ namespace CardLife.Revival
         internal static ConfigEntry<bool> ZoomEnabled;
         internal static ConfigEntry<KeyboardShortcut> ZoomHotkey;
         internal static ConfigEntry<float> ZoomFactor;
+        internal static ConfigEntry<bool> DurabilityNumbers, DurabilityAbsolute, AutoContinue;
 
         internal static ConfigEntry<bool> HudEnabled;
         internal static ConfigEntry<KeyboardShortcut> HudHotkey;
@@ -147,7 +148,7 @@ namespace CardLife.Revival
             }
             if (!IsServer)
             {
-                Safe(TInput, 0); Safe(TGraphics, 1); Safe(TConsole, 2); Safe(TWorld, 3); Safe(TQol, 4); Safe(TEnhance, 11); Safe(THud, 12);
+                Safe(TInput, 0); Safe(TGraphics, 1); Safe(TConsole, 2); Safe(TWorld, 3); Safe(TQol, 4); Safe(TEnhance, 11); Safe(THud, 12); Safe(TDurability, 15);
             }
             Safe(TConfig, 10);
             Safe(TBackups, 5);
@@ -172,7 +173,7 @@ namespace CardLife.Revival
         private static readonly bool[] Failed = new bool[16];
         private static readonly Action TInput = InputFocus.Tick, TGraphics = GraphicsTweaks.Tick, TConsole = DevConsole.Tick,
             TWorld = WorldSettings.Tick, TQol = Qol.Tick, TBackups = SaveBackups.Tick, TDiag = Diagnostics.Tick,
-            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, TEnhance = GraphicsEnhance.Tick, THud = Hud.Tick, TZoom = GraphicsTweaks.LateTick, GHud = Hud.OnGUI, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
+            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, TEnhance = GraphicsEnhance.Tick, THud = Hud.Tick, TDurability = CardLife.Revival.DurabilityNumbers.Tick, TZoom = GraphicsTweaks.LateTick, GHud = Hud.OnGUI, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
         private static void Safe(Action tick, int slot)
         {
             try { tick(); }
@@ -299,6 +300,9 @@ namespace CardLife.Revival
             ZoomHotkey = Config.Bind("QoL", "ZoomHotkey", new KeyboardShortcut(UnityEngine.KeyCode.Z),
                 "Клавиша приближения. Если Z занята в ваших настройках управления игры — поменяйте (например Mouse3 — боковая кнопка мыши).");
             ZoomFactor = Config.Bind("QoL", "ZoomFactor", 3f, "Во сколько раз приближать (1.5–8).");
+            DurabilityNumbers = Config.Bind("QoL", "DurabilityNumbers", true, "Прочность числом на ячейках инвентаря и панели быстрого доступа.");
+            DurabilityAbsolute = Config.Bind("QoL", "DurabilityAbsolute", false, "Показывать прочность как «осталось/всего» вместо процентов.");
+            AutoContinue = Config.Bind("QoL", "AutoContinue", false, "Сразу продолжать последний мир при запуске (как кнопка «Продолжить»). Shift при появлении меню — отмена. То же — аргумент -revival-continue.");
 
             ScreenshotHotkey = Config.Bind("QoL", "ScreenshotHotkey", new KeyboardShortcut(UnityEngine.KeyCode.F12),
                 "Снимок экрана в папку Screenshots в корне игры.");

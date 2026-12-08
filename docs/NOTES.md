@@ -720,3 +720,31 @@
 - Запуск через Steam (кнопка «Играть»): гипотеза — Steam может запускать `launcher.exe` (EAC), который требует сервис EAC.
   Проверить: запустить из Steam после установки и посмотреть `BepInEx\LogOutput.log`. Поэтому установщик делает ярлык на
   `Cardlife.exe`; `steam_appid.txt` в папке игры есть, Steam должен быть открыт.
+
+## 2026-12-08 — 0.6.0: прочность числом, автопродолжение, запуск из Steam
+- **Что запускает Steam:** разбор `Steam\appcache\appinfo.vdf` (v29, запись app 920690, только чтение) — в launch-конфиге
+  `launcher.exe` с аргументом `-steam`. Это EAC Launcher; `EasyAntiCheat\Launcher\Settings.json` → `Cardlife.exe`.
+  Старой службы `EasyAntiCheat` в системе нет (есть только `EasyAntiCheat_EOS`), лаунчер полезет её ставить через
+  `EasyAntiCheat_Setup.exe` (UAC) — не проверяли (установка стороннего ПО; запуск тронул бы оригинальную папку).
+  Решение: параметр запуска Steam `"<папка>\Cardlife.exe" %command%`. Игра получит argv[1] = путь к launcher.exe:
+  `AccountUtility.IsPlayerIdPassed` проверяет GUID и вернёт false, `GetPublicIdAndToken` в офлайн-ветке не вызывается
+  (запуски с `-revival-datadir` первым аргументом это подтверждают). Установщик: кнопка «Запуск из Steam…» копирует
+  строку и объясняет, куда вставить. Steam-конфиг (`localconfig.vdf`) сам не правим. Через Steam не проверено.
+- **Прочность числом:** постфикс `DurabilityGUIEngineClient.SetBarAndColors`; текст — дочерний объект `DragAndDropCell`
+  (иерархия ячейки: `Empty`, `Full/Icon/Counter`, `Voxel Fragment`, `Full_Broken`, `Durability_Container`; ячейка 170×170
+  единиц холста `CanvasHotBar`). Первая версия была невидима: шрифт 11 при ячейке 170 и `VerticalWrapMode.Truncate`
+  (строка NotoSans 37 выше поля 44 → не рисуется). Размер шрифта — 0.22 высоты ячейки, вертикальный Overflow.
+  **Найдена особенность оригинала:** полосы на панели быстрого доступа обновляются только при открытии инвентаря
+  (`OnScreenWasOpened(InventoryScreen)`) — новые инструменты без полосы. Мод вызывает этот метод раз в 2 с.
+  Проверено автотестом `qol-durability-night.txt` (выдача `SROptions.GiveTools/GiveWeapons` с `UserFlags = 1`): `100%`
+  на всех ячейках, снимок.
+- **Автопродолжение** `[QoL] AutoContinue` / `-revival-continue`: `ButtonNEW_Continue.onClick` после появления меню,
+  Shift — отмена. Проверено: «Continue pressed» → сервер стартовал через ~15 с → мир загружен.
+  (Первая попытка не работала: многострочная замена в PowerShell не совпала по переводам строк, блок не попал в файл.)
+- **Яркость ночи** проверена в мире (`forcenight 1`, NightBrightness 1.5 → заметно светлее, снимки).
+- `CreatureRemoveFix` теперь гасит и NullReferenceException из `CreatureAudioEngine.Remove` при выходе
+  (`EventManager.PostEvent` уничтоженного объекта, лог 02:16).
+- Окно F11: непрозрачная подложка (сквозь стандартный скин IMGUI просвечивали кнопки меню).
+- Вылет NVIDIA (`nvwgf2umx`, `NVENCODEAPI_Thunk`) ещё 2 раза на ~8 загрузок, в конце загрузки мира. Плагина в стеке нет.
+  Гипотеза: запись игры сторонней программой (запущен Discord: клипы/оверлей). Проверить: выключить оверлей и клипы
+  Discord и NVIDIA, посчитать вылеты на 20 загрузках.

@@ -39,7 +39,7 @@ namespace CardLife.Revival
 
         private static Exception CreatureRemoveFinalizer(Exception __exception)
         {
-            if (__exception is KeyNotFoundException)
+            if (__exception is KeyNotFoundException || __exception is NullReferenceException)
             {
                 if (_creatureRemoveSwallowed++ < 3)
                     Plugin.Log.LogInfo("CreatureAudioEngine.Remove: creature without data, audio stop skipped (original bug)");

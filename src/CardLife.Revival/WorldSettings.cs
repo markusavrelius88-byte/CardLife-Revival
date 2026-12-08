@@ -137,8 +137,12 @@ namespace CardLife.Revival
         public static void OnGUI()
         {
             if (!_window) return;
+            if (_backdrop == null) { _backdrop = new Texture2D(1, 1); _backdrop.SetPixel(0, 0, new Color(0.11f, 0.10f, 0.09f, 0.97f)); _backdrop.Apply(); }
+            GUI.DrawTexture(_rect, _backdrop);
             _rect = GUILayout.Window(0x52455657, _rect, DrawWindow, "CardLife Revival — настройки");
         }
+
+        private static Texture2D _backdrop;
 
         private static int _tab;
         internal static void ShowForTest(bool show, int tab) { _window = show; _tab = tab; }
@@ -232,6 +236,9 @@ namespace CardLife.Revival
             IntSlider("Увеличение скриншота", Plugin.ScreenshotSuperSize, 1, 4);
             Plugin.ZoomEnabled.Value = GUILayout.Toggle(Plugin.ZoomEnabled.Value, $" Приближение ({Plugin.ZoomHotkey.Value}, держать)");
             if (Plugin.ZoomEnabled.Value) FloatSlider("Кратность приближения", Plugin.ZoomFactor, 1.5f, 8f);
+            Plugin.DurabilityNumbers.Value = GUILayout.Toggle(Plugin.DurabilityNumbers.Value, " Прочность числом на ячейках");
+            if (Plugin.DurabilityNumbers.Value) Plugin.DurabilityAbsolute.Value = GUILayout.Toggle(Plugin.DurabilityAbsolute.Value, "   «осталось/всего» вместо процентов");
+            Plugin.AutoContinue.Value = GUILayout.Toggle(Plugin.AutoContinue.Value, " Сразу продолжать последний мир при запуске (Shift — отмена)");
             SaveCloseButtons();
         }
 

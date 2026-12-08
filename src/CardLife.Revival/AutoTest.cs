@@ -20,9 +20,49 @@ namespace CardLife.Revival
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
                 if (string.Equals(args[i], "-revival-autotest", StringComparison.OrdinalIgnoreCase)) _file = args[i + 1];
-            if (_file == null) return;
+            if (_file == null)
+            {
+                bool argContinue = args.Any(a => string.Equals(a, "-revival-continue", StringComparison.OrdinalIgnoreCase));
+                if (argContinue || Plugin.AutoContinue.Value) Plugin.Instance.StartCoroutine(AutoContinue());
+                return;
+            }
             if (!Path.IsPathRooted(_file)) _file = Path.Combine(Paths.GameRootPath, _file);
             Plugin.Instance.StartCoroutine(Run());
+        }
+
+        private static IEnumerator AutoContinue()
+        {
+            float until = Time.realtimeSinceStartup + 120f;
+            Selectable button = null;
+            while (Time.realtimeSinceStartup < until)
+            {
+                button = Visible().FirstOrDefault(s => s.name == "ButtonNEW_Continue");
+                if (button != null) break;
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            if (button == null) { Plugin.Log.LogInfo("AutoContinue: no Continue button (no saved world yet?)"); yield break; }
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { Plugin.Log.LogInfo("AutoContinue: cancelled with Shift"); yield break; }
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                button = Visible().FirstOrDefault(s => s.name == "ButtonNEW_Continue");
+                if (button == null) yield break;
+                bool ok = false;
+                try { (button as Button)?.onClick.Invoke(); ok = true; }
+                catch (Exception e) { Plugin.Log.LogInfo("AutoContinue attempt " + (attempt + 1) + ": " + e.Message); }
+                if (ok) { Plugin.Log.LogInfo("AutoContinue: Continue pressed"); yield break; }
+                yield return new WaitForSecondsRealtime(2f);
+            }
+        }
+
+        private static void Invoke(string name)
+        {
+            var type = HarmonyLib.AccessTools.TypeByName("SROptions");
+            var current = HarmonyLib.AccessTools.Property(type, "Current")?.GetValue(null, null);
+            var m = type == null ? null : HarmonyLib.AccessTools.Method(type, name.Trim(), Type.EmptyTypes);
+            if (current == null || m == null) { Log("invoke: no SROptions." + name); return; }
+            m.Invoke(current, null);
+            Log("invoked SROptions." + name);
         }
 
         private static StreamWriter _out;
@@ -83,6 +123,8 @@ namespace CardLife.Revival
                     if (arg == "close") WorldSettings.ShowForTest(false, 0); else WorldSettings.ShowForTest(true, int.Parse(arg));
                     return null;
                 case "log": Log(arg); return null;
+                case "invoke": Invoke(arg); return Wait(0.5f);
+                case "forcenight": GraphicsEnhance.ForceNight = arg.Trim() == "1"; return null;
                 case "quit": Application.Quit(); return null;
                 default: Log("unknown command " + cmd); return null;
             }

@@ -1,4 +1,4 @@
-# CardLife Revival: как устроен мод
+﻿# CardLife Revival: как устроен мод
 
 Документ для тех, кто хочет понять код плагина `src/CardLife.Revival` и установщика `src/CardLife.Installer`.
 В исходниках ветки `main` комментариев нет: все пояснения собраны здесь.
@@ -27,7 +27,7 @@ Cardlife.exe ─► winhttp.dll (Unity Doorstop, часть BepInEx) ─► BepI
 
 ## 2. Точка входа: `Plugin.cs`
 
-`[BepInPlugin("cardlife.revival", "CardLife Revival", "0.5.0")]`.
+`[BepInPlugin("cardlife.revival", "CardLife Revival", "0.6.0")]`.
 
 | Метод | Что делает |
 |---|---|
@@ -118,6 +118,23 @@ Rewired читает Raw Input и в свёрнутом окне: после Alt
   (Borderless/Exclusive).
 * Самотест `-revival-selftest-qol`: снимки окна настроек и HUD для проверки без ручного управления.
 
+### 6.1a `DurabilityNumbers.cs`: прочность числом (`[QoL] DurabilityNumbers`)
+* Постфикс `Game.Durability.Client.DurabilityGUIEngineClient.SetBarAndColors(DurabilityClientNode, DragAndDropCellNode)`.
+  Это то место, где игра считает долю прочности `durability.value / durabilityMax` для полосы. Мод берёт те же
+  значения и пишет `87%` (или `130/150` при `DurabilityAbsolute`) в свой `Text` поверх ячейки (`DragAndDropCell`).
+  Шрифт берётся у счётчика предметов `Counter`, размер — от высоты ячейки (170 единиц у панели быстрого доступа).
+  Ниже 15 % текст становится красным.
+* Видимость текста привязана к постфиксу сеттера `DragAndDropCell.durabilityCanvasActivator`: игра скрывает полосу,
+  и число скрывается вместе с ней.
+* **Исправление оригинала:** полосы на панели быстрого доступа игра обновляла только в
+  `OnScreenWasOpened(_, GuiScreenId.InventoryScreen)` (открытие инвентаря) и при перетаскивании. Новый инструмент
+  оставался без полосы. Мод захватывает экземпляр движка (постфикс конструктора) и раз в 2 с вызывает тот же метод.
+
+### 6.1b Автопродолжение (`[QoL] AutoContinue`, `-revival-continue`, в `AutoTest.cs`)
+Один раз за запуск ждёт в главном меню кнопку `ButtonNEW_Continue` (ищется по имени объекта, а не по тексту, чтобы
+не зависеть от языка) и вызывает её `onClick`, как если бы игрок нажал «Продолжить». Если в момент появления меню зажат Shift,
+автопродолжение отменяется. Если мира ещё нет, кнопки нет, и ничего не происходит.
+
 ### 6.2 `Hud.cs`: панель в правом верхнем углу (F6)
 * День/ночь: `Game.Env.VFX.SkyDomeTextures_Controler.animationAmount` (0–1, день < 0.5). Скорость хода
   измеряется по ходу игры (у дня и ночи разная длина), отсюда «До ночи M:SS».
@@ -195,10 +212,12 @@ FileSystemWatcher на cfg. Правка файла во время игры п�
 | `shot ИМЯ` | скриншот `Screenshots\autotest_ИМЯ_*.png` |
 | `set Раздел.Ключ значение` | изменить конфиг (как правка в окне F11) |
 | `hud` | записать текст панели HUD в лог |
+| `invoke ИМЯ` | метод панели разработчиков `SROptions.Current` (`GiveTools`, `GiveWeapons`…). Сервер требует `[Offline] UserFlags = 1` |
+| `forcenight 0\|1` | считать, что сейчас ночь (проверка `NightBrightness` без ожидания заката) |
 | `zoom 0..1`, `hidehud`, `settings N\|close`, `log ТЕКСТ`, `quit` | — |
 
 Сценарии лежат в `tools/autotest/`: `new-world.txt` (создать персонажа и мир), `world-graphics.txt` (переключение графики,
-приближение, HUD).
+приближение, HUD), `qol-durability-night.txt` (выдать инструменты, прочность на панели, яркость ночи).
 
 ## 9. Установщик: `src/CardLife.Installer`
 
@@ -209,7 +228,7 @@ WinForms, .NET Framework 4.7.2 (есть в Windows 10/11). Один exe, вну
 |---|---|
 | `SteamLocator.cs` | Ищет игру: реестр `HKCU\Software\Valve\Steam\SteamPath` (и HKLM) → `steamapps\libraryfolders.vdf` (все библиотеки) → `appmanifest_920690.acf` → `installdir`. |
 | `Installer.cs` | Установка: BepInEx (только если его ещё нет; факт записывается в `BepInEx\plugins\CardLife.Revival\revival-install.txt`), плагин, конфиги log4net (+`.orig`), папка `Logs`, ярлык. Удаление — в обратном порядке. BepInEx удаляется, только если его ставил установщик и других плагинов нет. Сгенерированный `Mods\RevivalWorld` удаляется по файлу-маркеру. Проверяет, что игра не запущена и есть права на запись. |
-| `SetupForm.cs` | Окно: путь (найден автоматически или «Обзор…»), статус (не установлен / версия / можно обновить), кнопки «Установить/Обновить», «Удалить», «Запустить игру». Если папка игры защищена от записи, предлагает перезапуск с правами администратора. |
+| `SetupForm.cs` | Окно: путь (найден автоматически или «Обзор…»), статус (не установлен / версия / можно обновить), кнопки «Установить/Обновить», «Удалить», «Запустить игру» и «Запуск из Steam…». Последняя копирует параметр запуска `"<папка>\Cardlife.exe" %command%`: по «Играть» Steam запускает `launcher.exe -steam` (EAC, см. `appinfo.vdf`), а с этим параметром — сразу игру. Steam-конфиг установщик сам не правит. Если папка игры защищена от записи, предлагает перезапуск с правами администратора. |
 | `Program.cs` | Без аргументов открывается окно. Тихий режим: `CardLife-Revival-Setup.exe /install [/path <папка>] [/log <файл>] [/noshortcut]`, `/uninstall`. Код возврата: 0 — успех. |
 
 Сборка: `tools\New-Setup.ps1 -GamePath <папка игры>` (папка нужна только для компиляции и только читается) →

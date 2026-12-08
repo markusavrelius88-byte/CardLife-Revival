@@ -10,6 +10,8 @@ namespace CardLife.Installer
     {
         public const string AppId = "920690";
 
+        public static string LaunchOptionsFor(string gameDir) => "\"" + System.IO.Path.Combine(gameDir, "Cardlife.exe") + "\" %command%";
+
         public static string FindGame()
         {
             foreach (var library in Libraries())
