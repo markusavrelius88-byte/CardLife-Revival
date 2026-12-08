@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Sitemap: https://markusavrelius88-byte.github.io/CardLife-Revival/sitemap.xml
+
