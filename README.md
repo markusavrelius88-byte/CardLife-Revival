@@ -8,6 +8,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-5a3a1a?style=for-the-badge&logo=windows&logoColor=white">
   <img alt="BepInEx 5" src="https://img.shields.io/badge/BepInEx-5.4.23-5a3a1a?style=for-the-badge">
   <img alt="CardLife 1.0.62.02" src="https://img.shields.io/badge/CardLife-1.0.62.02-5a3a1a?style=for-the-badge&logo=steam&logoColor=white">
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-5a3a1a?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -26,6 +27,25 @@
 
 **CardLife Revival** — неофициальный мод, который возвращает игру к жизни **без интернета и без серверов Freejam**,
 а заодно исправляет ошибки оригинала и добавляет то, чего в нём не хватало.
+
+<details>
+<summary>🇬🇧 <b>English</b></summary>
+
+**CardLife Revival** is an unofficial mod that makes **CardLife: Cardboard Survival** (Freejam, 2019) playable again
+after Freejam shut down in January 2025 and the game stopped letting anyone in, even into single player.
+
+- **Offline single player** without Freejam servers: character and world creation, saves, Continue.
+- **LAN / VPN co-op** (Radmin VPN, ZeroTier, Hamachi) through the game's own dedicated server.
+- **Bug fixes**: lost spawn points and saves on non-English Windows locales, broken field-of-view slider, input after Alt+Tab, hotbar durability bars.
+- **Enhanced graphics**: SMAA/TAA, SSAO, high-resolution shadows, draw distance, SSR, color presets, night brightness.
+- **QoL**: HUD (time to night, coordinates, hunger, where your items were dropped on death), durability numbers, damage numbers, zoom, screenshots, automatic world backups, in-game world settings (day length, hunger, damage, stack size, keep inventory on death).
+- `Mods\` folder mods keep working. Game files are not modified; the installer removes everything cleanly.
+
+**Install:** download `CardLife-Revival-Setup.exe` from [Releases](../../releases/latest), run it, click *Install*
+(it finds the Steam copy of the game automatically), then start the game with the desktop shortcut. You need your
+own copy of CardLife from Steam (AppID 920690, version 1.0.62.02). The in-game texts of the mod are in Russian for now.
+
+</details>
 
 > [!NOTE]
 > Файлы игры здесь не распространяются. Нужна своя купленная **CardLife из Steam** (AppID 920690, последняя версия
@@ -369,7 +389,10 @@ cd game
 
 </details>
 
-## ⚖ Правовое
+## ⚖ Лицензия и правовое
+
+Код этого репозитория распространяется по лицензии **[MIT](LICENSE)**: его можно свободно использовать, менять и
+распространять, сохраняя уведомление об авторских правах. Лицензия относится только к коду проекта, а не к игре.
 
 Проект не связан с Freejam и не одобрен ею. CardLife, её код и ресурсы принадлежат правообладателям и в репозиторий
 **не входят**. Мод работает только с копией игры, купленной и установленной у пользователя.
