@@ -81,6 +81,25 @@ namespace CardLife.Revival
             Log("invoked SROptions." + name);
         }
 
+        /// <summary>deathmark DX DZ — метка смерти в DX/DZ метрах от игрока (проверка строки HUD без смерти).</summary>
+        private static void DeathMark(string arg)
+        {
+            var p = GameObject.FindWithTag("LocalPlayer");
+            if (p == null) { Log("deathmark: no player"); return; }
+            var a = arg.Split(' ');
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            DeathPoint.Set(p.transform.position + new Vector3(float.Parse(a[0], inv), 0f, float.Parse(a[1], inv)));
+        }
+
+        /// <summary>dmgnum N [kill] — число урона в 4 м перед камерой (проверка отрисовки без боя).</summary>
+        private static void DamageNum(string arg)
+        {
+            var cam = Camera.main;
+            if (cam == null) { Log("dmgnum: no camera"); return; }
+            var a = arg.Split(' ');
+            DamageNumbers.Spawn(cam.transform.position + cam.transform.forward * 4f, int.Parse(a[0]), a.Length > 1 && a[1] == "kill");
+        }
+
         private static StreamWriter _out;
         private static void Log(string s)
         {
@@ -141,6 +160,10 @@ namespace CardLife.Revival
                 case "log": Log(arg); return null;
                 case "invoke": Invoke(arg); return Wait(0.5f);
                 case "forcenight": GraphicsEnhance.ForceNight = arg.Trim() == "1"; return null;
+                case "deathmark": DeathMark(arg); return null;
+                case "save": ConfigWatcher.SaveOwn(); Log("config saved"); return null;
+                case "die": File.WriteAllText(Path.Combine(BepInEx.Paths.BepInExRootPath, DeathPoint.TestDieFlag), ""); return null;
+                case "dmgnum": DamageNum(arg); return null;
                 case "quit": Application.Quit(); return null;
                 default: Log("unknown command " + cmd); return null;
             }

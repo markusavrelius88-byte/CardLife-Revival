@@ -1,0 +1,37 @@
+﻿# Смерть и числа урона: метка «вещи после смерти» на HUD, отрисовка чисел урона, настоящая смерть через сервер.
+# Нужно UserFlags = 1 в cardlife.revival.cfg (для GiveTools), мир — новый в песочнице:
+#   Cardlife.exe -revival-datadir Sandbox/autotest -revival-autotest ..\tools\autotest\death-damage.txt
+# По умолчанию после «ОЖИТЬ» хотбар пуст (вещи в ящике); с [World] KeepInventoryOnDeath = true — инструменты на месте.
+waitfor ОДИНОЧНАЯ
+click ОДИНОЧНАЯ
+waitfor ИГРАТЬ
+wait 3
+click ИГРАТЬ
+waitfor СОЗДАТЬ
+wait 3
+click СОЗДАТЬ
+waitworld
+wait 15
+deathmark 30 40
+wait 1
+hud
+shot deathmark
+dmgnum 37
+wait 0.3
+shot dmg1
+dmgnum 120 kill
+wait 0.2
+shot dmg2
+deathmark 1 1
+wait 1
+hud
+invoke GiveTools
+wait 3
+die
+waitfor ОЖИТЬ
+wait 3
+click ОЖИТЬ
+wait 8
+hud
+shot respawned
+quit

@@ -1,4 +1,4 @@
-# Журнал работ
+﻿# Журнал работ
 
 Формат: дата — что сделано или найдено — где (файл, класс, метод) — решение и почему.
 Пути к классам — относительно `decompiled\client\Assembly-CSharp\`, если не указано иное.
@@ -748,3 +748,26 @@
 - Вылет NVIDIA (`nvwgf2umx`, `NVENCODEAPI_Thunk`) ещё 2 раза на ~8 загрузок, в конце загрузки мира. Плагина в стеке нет.
   Гипотеза: запись игры сторонней программой (запущен Discord: клипы/оверлей). Проверить: выключить оверлей и клипы
   Discord и NVIDIA, посчитать вылеты на 20 загрузках.
+
+## 2026-12-08 — 0.7.0: смерть и числа урона
+- **Смерть (разбор):** клиент `Game.Character.CharacterDeathEngine.OnDeathStateChange` (получает `SerializedDeathState`
+  {state: alive/diedHunger/diedPvP/diedPvE, ownerId, attackerId}) → для своего игрока ставит тег `DEAD_PLAYER`, затем
+  `SendRespawnRequest()` пишет позицию персонажа в `spawnPointRequest` → сервер
+  `GameServer.Inventory.ServerDeathDropCrateEngine.OnDeathPositionDetermined(playerId, ref SerialisedVector3)`
+  (код `OnSpawnPointNeeded`): если игрок мёртв и есть что ронять — `ServerDropCrateUtilities.TryFindDropCrate` и перенос
+  всех ячеек инвентаря и экипировки, кроме `ISoulResource`. Сервер объявляет смерть в
+  `GameServer.Character.ServerCharacterHealthEngine.Die(node, DeathState, attackerId)`. Команды «умереть» в SROptions нет.
+- **KeepInventoryOnDeath** (`[World]`, по умолчанию выкл.): префикс `OnDeathPositionDetermined` → false. Метод зовётся и
+  при входе в мир (лог сервера), там оригинал выходит по `isDead == false` — пропуск безвреден.
+- **Метка смерти** (`[HUD] DeathMarker`): префикс `SendRespawnRequest`. Первая версия не срабатывала: `FindWithTag("LocalPlayer")`
+  к этому моменту пуст, тег уже `DEAD_PLAYER` — берём кэш объекта из `Hud`. Файл `revival-deathpoint.txt` в
+  `Application.persistentDataPath`. Без кровати возрождение в той же точке — метка сразу снимается (ближе 4 м).
+- **Числа урона** (`[QoL] DamageNumbers`): префикс `Game.UI.WorldHealthBarEngine.OnHealthUpdate(ref BarUpdate)`; источник —
+  `ObsoleteAIAgentDamageEngine` (сервер, `FaunaHealthUpdate`, `snapTarget = health`). Урон = прошлое значение − новое.
+  Общий помощник `SveltoQuery` (TryQueryEntityView по DEPRECATED_GROUP через рефлексию).
+- **Проверка:** тестовый хук `die` (флаг `BepInEx\revival-test-die` → сервер вызывает свой `Die`). Автотесты в
+  `Sandbox/autotest`: по умолчанию после «ОЖИТЬ» хотбар пуст; с `KeepInventoryOnDeath` 10 инструментов на месте; включение
+  во время игры (`set` + `save`) сервер подхватил через ConfigWatcher. Строка HUD «Вещи после смерти: 50 м ↗» и отрисовка
+  чисел — снимки. Числа урона в настоящем бою — гипотеза (существ в песочнице не искали).
+- Автотест: `set` не пишет файл (`SaveOnConfigSet = false`), для сервера нужна новая команда `save`.
+- `Safe()`-слотов стало больше 16 — массив `Failed` увеличен до 24.

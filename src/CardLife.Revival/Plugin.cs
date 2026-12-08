@@ -17,7 +17,7 @@ namespace CardLife.Revival
     {
         public const string Guid = "cardlife.revival";
         public const string Name = "CardLife Revival";
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -91,7 +91,7 @@ namespace CardLife.Revival
         internal static ConfigEntry<bool> ZoomEnabled;
         internal static ConfigEntry<KeyboardShortcut> ZoomHotkey;
         internal static ConfigEntry<float> ZoomFactor;
-        internal static ConfigEntry<bool> DurabilityNumbers, DurabilityAbsolute, AutoContinue;
+        internal static ConfigEntry<bool> DurabilityNumbers, DurabilityAbsolute, AutoContinue, DamageNumbers, KeepInventoryOnDeath, HudDeathMarker;
 
         // [HUD]
         internal static ConfigEntry<bool> HudEnabled;
@@ -162,7 +162,7 @@ namespace CardLife.Revival
         {
             if (Lan.Enabled)
             {
-                if (IsServer) WorldDataProxy.TickServer();
+                if (IsServer) { WorldDataProxy.TickServer(); DeathPoint.TickServer(); }
                 else { LanClient.Tick(); WorldDataProxy.TickClient(); }
             }
             if (!IsServer)
@@ -187,17 +187,18 @@ namespace CardLife.Revival
             Safe(GWorld, 8);
             Safe(GQol, 9);
             Safe(GHud, 13);
+            Safe(GDamage, 16);
         }
 
         /// <summary>
         /// Исключение одной функции не должно останавливать остальные каждый кадр (раньше всё шло одним
         /// методом Update). Ошибка пишется в лог один раз на функцию, функция продолжает вызываться.
         /// </summary>
-        private static readonly bool[] Failed = new bool[16];
+        private static readonly bool[] Failed = new bool[24];
         // Делегаты один раз: группа методов в вызове создаёт новый объект каждый кадр (C# 7.3).
         private static readonly Action TInput = InputFocus.Tick, TGraphics = GraphicsTweaks.Tick, TConsole = DevConsole.Tick,
             TWorld = WorldSettings.Tick, TQol = Qol.Tick, TBackups = SaveBackups.Tick, TDiag = Diagnostics.Tick,
-            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, TEnhance = GraphicsEnhance.Tick, THud = Hud.Tick, TDurability = CardLife.Revival.DurabilityNumbers.Tick, TZoom = GraphicsTweaks.LateTick, GHud = Hud.OnGUI, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
+            TConsoleLate = DevConsole.LateTick, TConfig = ConfigWatcher.Tick, TEnhance = GraphicsEnhance.Tick, THud = Hud.Tick, TDurability = CardLife.Revival.DurabilityNumbers.Tick, TZoom = GraphicsTweaks.LateTick, GHud = Hud.OnGUI, GDamage = CardLife.Revival.DamageNumbers.OnGUI, GWorld = WorldSettings.OnGUI, GQol = Qol.OnGUI;
         private static void Safe(Action tick, int slot)
         {
             try { tick(); }
@@ -319,6 +320,9 @@ namespace CardLife.Revival
             HudCoordinates = Config.Bind("HUD", "Coordinates", true, "Координаты и направление взгляда.");
             HudHunger = Config.Bind("HUD", "Hunger", true, "Сытость числом (у здоровья и выносливости число есть в игре).");
             HudClock = Config.Bind("HUD", "Clock", false, "Реальное время.");
+            HudDeathMarker = Config.Bind("HUD", "DeathMarker", true, "После смерти — расстояние и направление до ящика с вещами (пока не подойдёте ближе 4 м).");
+            DamageNumbers = Config.Bind("QoL", "DamageNumbers", true, "Всплывающие числа урона над существами.");
+            KeepInventoryOnDeath = Config.Bind("World", "KeepInventoryOnDeath", false, "Не выбрасывать вещи в ящик при смерти — инвентарь и надетое остаются у игрока. Действует по настройке хоста (сервера).");
 
             ZoomEnabled = Config.Bind("QoL", "Zoom", true, "Приближение, пока зажата клавиша (как в OptiFine).");
             ZoomHotkey = Config.Bind("QoL", "ZoomHotkey", new KeyboardShortcut(UnityEngine.KeyCode.Z),

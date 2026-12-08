@@ -207,6 +207,7 @@ namespace CardLife.Revival
             GUILayout.Label($"Размер стопки (0 = как в игре: 99): {Plugin.StackSize.Value}");
             int stack = Mathf.RoundToInt(GUILayout.HorizontalSlider(Plugin.StackSize.Value, 0, 999) / 9f) * 9;
             Plugin.StackSize.Value = stack < 99 ? 0 : stack;
+            Plugin.KeepInventoryOnDeath.Value = GUILayout.Toggle(Plugin.KeepInventoryOnDeath.Value, " Сохранять вещи при смерти (без ящика; сервер подхватывает после «Сохранить»)");
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Сохранить и создать мод")) { ConfigWatcher.SaveOwn(); _status = Generate(); }
@@ -260,6 +261,7 @@ namespace CardLife.Revival
             Plugin.HudCoordinates.Value = GUILayout.Toggle(Plugin.HudCoordinates.Value, "   координаты и направление");
             Plugin.HudHunger.Value = GUILayout.Toggle(Plugin.HudHunger.Value, "   сытость числом");
             Plugin.HudClock.Value = GUILayout.Toggle(Plugin.HudClock.Value, "   реальное время");
+            Plugin.HudDeathMarker.Value = GUILayout.Toggle(Plugin.HudDeathMarker.Value, "   где остались вещи после смерти");
             GUI.enabled = true;
             FloatSlider("Масштаб HUD", Plugin.UiScale, 0.5f, 3f);
             Plugin.ShowFps.Value = GUILayout.Toggle(Plugin.ShowFps.Value, $" Счётчик кадров ({Plugin.FpsHotkey.Value})");
@@ -269,6 +271,7 @@ namespace CardLife.Revival
             if (Plugin.ZoomEnabled.Value) FloatSlider("Кратность приближения", Plugin.ZoomFactor, 1.5f, 8f);
             Plugin.DurabilityNumbers.Value = GUILayout.Toggle(Plugin.DurabilityNumbers.Value, " Прочность числом на ячейках");
             if (Plugin.DurabilityNumbers.Value) Plugin.DurabilityAbsolute.Value = GUILayout.Toggle(Plugin.DurabilityAbsolute.Value, "   «осталось/всего» вместо процентов");
+            Plugin.DamageNumbers.Value = GUILayout.Toggle(Plugin.DamageNumbers.Value, " Числа урона над существами");
             Plugin.AutoContinue.Value = GUILayout.Toggle(Plugin.AutoContinue.Value, " Сразу продолжать последний мир при запуске (Shift — отмена)");
             SaveCloseButtons();
         }
@@ -285,7 +288,7 @@ namespace CardLife.Revival
         {
             Plugin.DayLengthMinutes.Value = 0; Plugin.NightLengthMinutes.Value = 0;
             Plugin.HungerRate.Value = 1f; Plugin.CreatureDamage.Value = 1f; Plugin.CreatureHealth.Value = 1f;
-            Plugin.PlayerDamage.Value = 1f; Plugin.GatherSpeed.Value = 1f; Plugin.CraftSpeed.Value = 1f; Plugin.StackSize.Value = 0;
+            Plugin.PlayerDamage.Value = 1f; Plugin.GatherSpeed.Value = 1f; Plugin.CraftSpeed.Value = 1f; Plugin.StackSize.Value = 0; Plugin.KeepInventoryOnDeath.Value = false;
         }
 
         private static void IntSlider(string label, BepInEx.Configuration.ConfigEntry<int> entry, int min, int max)
