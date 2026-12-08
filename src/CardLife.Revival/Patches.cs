@@ -24,6 +24,8 @@ namespace CardLife.Revival
                 catch (Exception e) { Plugin.Log.LogError("DevConsole: " + e); }
             }
             if (!Plugin.IsServer) { try { CardLife.Revival.DurabilityNumbers.Apply(h); } catch (Exception e) { Plugin.Log.LogError("DurabilityNumbers: " + e); } }
+            if (!Plugin.IsServer) { try { CardLife.Revival.DamageNumbers.Apply(h); } catch (Exception e) { Plugin.Log.LogError("DamageNumbers: " + e); } }
+            try { DeathPoint.Apply(h); } catch (Exception e) { Plugin.Log.LogError("DeathPoint: " + e); }
             try { BugFixes.Apply(h); }
             catch (Exception e) { Plugin.Log.LogError("BugFixes: " + e); }
             try { Diagnostics.ApplyPatches(h); }

@@ -10,6 +10,7 @@ namespace CardLife.Revival
     {
         private static SkyDomeTextures_Controler _sky;
         private static GameObject _player;
+        public static GameObject Player => _player;
         private static float _nextFind, _food = -1f, _rateAccumT, _rateAccumA, _lastA = -1f, _rateDay, _rateNight;
         private static bool _lastDay;
         private static GUIStyle _style;
@@ -97,6 +98,8 @@ namespace CardLife.Revival
                 }
                 Sb.Append('\n');
             }
+            var death = DeathPoint.HudLine(_player.transform.position, Camera.main != null ? (Camera.main.transform.eulerAngles.y + 360f) % 360f : 0f);
+            if (death != null) Sb.Append(death).Append('\n');
             if (Plugin.HudHunger.Value && _food >= 0) Sb.Append("Сытость ").Append(Mathf.RoundToInt(_food)).Append('\n');
             if (Plugin.HudClock.Value) Sb.Append(DateTime.Now.ToString("HH:mm"));
             _text = Sb.ToString().TrimEnd('\n');

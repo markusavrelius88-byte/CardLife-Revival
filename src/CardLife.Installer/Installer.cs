@@ -10,7 +10,7 @@ namespace CardLife.Installer
 {
     internal sealed class Installer
     {
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
         private const string StateFile = "revival-install.txt";
         private static readonly string[] Log4NetFiles = { "Log4NetClient.config", "Log4NetServer.config" };
         private static readonly string[] BepInExRootFiles = { "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "changelog.txt" };
