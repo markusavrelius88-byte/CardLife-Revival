@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CardLife-Revival-Setup</AssemblyName>
     <RootNamespace>CardLife.Installer</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Product>CardLife Revival</Product>
     <Description>CardLife Revival setup</Description>
     <Company>CardLife Revival (unofficial, not affiliated with Freejam)</Company>

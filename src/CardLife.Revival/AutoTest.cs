@@ -16,7 +16,7 @@ namespace CardLife.Revival
     /// новый мир создавался в отдельной папке данных, а не рядом с миром игрока.
     /// Команды (по одной в строке, # — комментарий):
     ///   wait N · waitfor ТЕКСТ · waitworld · click ТЕКСТ · dump · shot ИМЯ · set Раздел.Ключ значение ·
-    ///   hud · zoom 0..1 · hidehud · settings ВКЛАДКА|close · log ТЕКСТ · quit
+    ///   hud · zoom 0..1 · hidehud · settings ВКЛАДКА|close · log ТЕКСТ · invoke SROptionsМетод · forcenight 0|1 · quit
     /// </summary>
     internal static class AutoTest
     {
@@ -28,9 +28,57 @@ namespace CardLife.Revival
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
                 if (string.Equals(args[i], "-revival-autotest", StringComparison.OrdinalIgnoreCase)) _file = args[i + 1];
-            if (_file == null) return;
+            if (_file == null)
+            {
+                bool argContinue = args.Any(a => string.Equals(a, "-revival-continue", StringComparison.OrdinalIgnoreCase));
+                if (argContinue || Plugin.AutoContinue.Value) Plugin.Instance.StartCoroutine(AutoContinue());
+                return;
+            }
             if (!Path.IsPathRooted(_file)) _file = Path.Combine(Paths.GameRootPath, _file);
             Plugin.Instance.StartCoroutine(Run());
+        }
+
+        /// <summary>
+        /// [QoL] AutoContinue / -revival-continue: один раз за запуск нажать «Продолжить» в главном меню
+        /// (FrontEnd, кнопка ButtonNEW_Continue — она есть, только если мир уже был).
+        /// Shift при появлении меню — отмена. Кнопку ищем по имени объекта, а не по тексту: текст зависит от языка.
+        /// </summary>
+        private static IEnumerator AutoContinue()
+        {
+            float until = Time.realtimeSinceStartup + 120f;
+            Selectable button = null;
+            while (Time.realtimeSinceStartup < until)
+            {
+                button = Visible().FirstOrDefault(s => s.name == "ButtonNEW_Continue");
+                if (button != null) break;
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            if (button == null) { Plugin.Log.LogInfo("AutoContinue: no Continue button (no saved world yet?)"); yield break; }
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { Plugin.Log.LogInfo("AutoContinue: cancelled with Shift"); yield break; }
+            // Экран меню может ещё дозагружаться — обработчик падает с NRE; до 5 попыток, как у click в автотесте.
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                button = Visible().FirstOrDefault(s => s.name == "ButtonNEW_Continue");
+                if (button == null) yield break; // игрок уже ушёл с экрана сам
+                bool ok = false;
+                try { (button as Button)?.onClick.Invoke(); ok = true; }
+                catch (Exception e) { Plugin.Log.LogInfo("AutoContinue attempt " + (attempt + 1) + ": " + e.Message); }
+                if (ok) { Plugin.Log.LogInfo("AutoContinue: Continue pressed"); yield break; }
+                yield return new WaitForSecondsRealtime(2f);
+            }
+        }
+
+        /// <summary>invoke ИМЯ — метод панели разработчиков SROptions.Current (GiveTools, GiveWeapons, GodMode…).
+        /// Права проверяет сервер: нужен [Offline] UserFlags = 1 (Dev).</summary>
+        private static void Invoke(string name)
+        {
+            var type = HarmonyLib.AccessTools.TypeByName("SROptions");
+            var current = HarmonyLib.AccessTools.Property(type, "Current")?.GetValue(null, null);
+            var m = type == null ? null : HarmonyLib.AccessTools.Method(type, name.Trim(), Type.EmptyTypes);
+            if (current == null || m == null) { Log("invoke: no SROptions." + name); return; }
+            m.Invoke(current, null);
+            Log("invoked SROptions." + name);
         }
 
         private static StreamWriter _out;
@@ -91,6 +139,8 @@ namespace CardLife.Revival
                     if (arg == "close") WorldSettings.ShowForTest(false, 0); else WorldSettings.ShowForTest(true, int.Parse(arg));
                     return null;
                 case "log": Log(arg); return null;
+                case "invoke": Invoke(arg); return Wait(0.5f);
+                case "forcenight": GraphicsEnhance.ForceNight = arg.Trim() == "1"; return null;
                 case "quit": Application.Quit(); return null;
                 default: Log("unknown command " + cmd); return null;
             }

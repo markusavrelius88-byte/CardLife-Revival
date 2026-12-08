@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -19,6 +19,9 @@ namespace CardLife.Revival
                 // при неизвестном ключе GetValue бросает KeyNotFoundException внутри колбэка удаления Svelto
                 // ("Code crashed inside Remove callback"). Гасим только это исключение — пропускается лишь остановка
                 // звука блуждания у существа без данных.
+                // При выходе из мира (EnginesRoot.Dispose) тот же Remove бросает NullReferenceException на последней строке
+                // (EventManager.PostEvent для уже уничтоженного объекта; лог 2026-12-08 02:16): гасим и его — это тоже
+                // только остановка звука.
                 Finalizer(h, "Game.Fauna.CreatureAudioEngine:Remove", nameof(CreatureRemoveFinalizer));
 
                 // Game.AI.AIClientSpawningEngine.Remove(AIClientAgentNode) → RecycleGameObject → GameObject.SetActive:
@@ -52,7 +55,7 @@ namespace CardLife.Revival
 
         private static Exception CreatureRemoveFinalizer(Exception __exception)
         {
-            if (__exception is KeyNotFoundException)
+            if (__exception is KeyNotFoundException || __exception is NullReferenceException)
             {
                 if (_creatureRemoveSwallowed++ < 3)
                     Plugin.Log.LogInfo("CreatureAudioEngine.Remove: creature without data, audio stop skipped (original bug)");

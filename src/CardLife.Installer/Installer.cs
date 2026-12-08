@@ -10,7 +10,7 @@ namespace CardLife.Installer
 {
     internal sealed class Installer
     {
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
         private const string StateFile = "revival-install.txt";
         private static readonly string[] Log4NetFiles = { "Log4NetClient.config", "Log4NetServer.config" };
         private static readonly string[] BepInExRootFiles = { "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "changelog.txt" };
@@ -114,7 +114,7 @@ namespace CardLife.Installer
             state["version"] = Version;
             state["installed"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             WriteState(state);
-            _log("Готово. Запускайте игру ярлыком «CardLife Revival» или Cardlife.exe из папки игры (Steam должен быть открыт).");
+            _log("Готово. Запускайте игру ярлыком «CardLife Revival» или Cardlife.exe из папки игры (Steam должен быть открыт). Чтобы работала и кнопка «Играть» в Steam — «Запуск из Steam…».");
         }
 
         public void Uninstall()

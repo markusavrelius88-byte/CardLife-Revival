@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -9,6 +9,8 @@ namespace CardLife.Installer
     internal static class SteamLocator
     {
         public const string AppId = "920690";
+
+        public static string LaunchOptionsFor(string gameDir) => "\"" + System.IO.Path.Combine(gameDir, "Cardlife.exe") + "\" %command%";
 
         public static string FindGame()
         {

@@ -67,10 +67,12 @@ namespace CardLife.Revival
         private static float _nightExp;
 
         private static float _nightGoal;
+        /// <summary>Только для автотеста (forcenight): считать, что сейчас ночь.</summary>
+        public static bool ForceNight;
         private static void TickNight()
         {
             if (Time.frameCount % 15 == 0)
-                _nightGoal = Plugin.NightBrightness.Value > 0f && !Game.Env.VFX.SkyDomeTextures_Controler.IsDay && GameObject.FindWithTag("LocalPlayer") != null
+                _nightGoal = Plugin.NightBrightness.Value > 0f && (ForceNight || !Game.Env.VFX.SkyDomeTextures_Controler.IsDay) && GameObject.FindWithTag("LocalPlayer") != null
                     ? Mathf.Clamp(Plugin.NightBrightness.Value, 0f, 2f) : 0f;
             if (Mathf.Approximately(_nightGoal, _nightExp)) return;
             _nightExp = Mathf.MoveTowards(_nightExp, _nightGoal, Time.unscaledDeltaTime / 8f); // ~8 с на 1 EV

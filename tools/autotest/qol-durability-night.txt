@@ -1,0 +1,28 @@
+﻿# Прочность числом на ячейках и яркость ночи. Нужен [Offline] UserFlags = 1 (выдача инструментов через SROptions).
+# Запуск: Cardlife.exe -revival-datadir Sandbox/autotest -revival-autotest ..\tools\autotest\qol-durability-night.txt
+waitfor ОДИНОЧНАЯ
+click ОДИНОЧНАЯ
+waitfor ИГРАТЬ
+wait 3
+click ИГРАТЬ
+waitfor СОЗДАТЬ
+wait 3
+click СОЗДАТЬ
+waitworld
+wait 15
+invoke GiveTools
+wait 3
+invoke GiveWeapons
+wait 5
+shot hotbar
+set Enhanced.NightBrightness 0
+forcenight 1
+wait 2
+shot night0
+set Enhanced.NightBrightness 1.5
+wait 14
+shot night15
+forcenight 0
+set Enhanced.NightBrightness 0
+wait 1
+quit
